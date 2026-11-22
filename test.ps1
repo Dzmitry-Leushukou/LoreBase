@@ -10,5 +10,7 @@ docker compose exec -T gateway /app/bin/event_tests
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 docker compose exec -T user-service /app/bin/user_tests
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+docker compose exec -T article-service /app/bin/article_tests
+if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 python -m unittest discover -s tests -p "test_*_api.py" -v
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }

@@ -1,0 +1,138 @@
+#include "article-service/store.hpp"
+#include "article-service/content.hpp"
+#include "shared/storage.hpp"
+#include <algorithm>
+#include <regex>
+namespace lore::articles {
+namespace {
+void requireUuid(const std::string &id) { ensure(std::regex_match(id,std::regex("[a-fA-F0-9]{8}-[a-fA-F0-9]{4}-[a-fA-F0-9]{4}-[a-fA-F0-9]{4}-[a-fA-F0-9]{12}")),400,"invalid_identifier"); }
+Json::Value version(const drogon::orm::Row &row) {
+    Json::Value result;
+    for (auto key : {"id","translation_id","title","author_id","created_at"}) result[key]=row[key].as<std::string>();
+    result["markdown"]=row["markdown"].as<std::string>();
+    return result;
+}
+}
+Store::Store(Database db) : db_(std::move(db)) {}
+Json::Value Store::summary(const drogon::orm::Row &row,const std::string &language) const {
+    Json::Value result;
+    result["id"]=row["id"].as<std::string>(); result["slug"]=row["slug"].as<std::string>();
+    result["path"]=row["path"].as<std::string>();
+    result["title"]=result["slug"];
+    auto translations=parseJson(row["available_translations"].as<std::string>());
+    result["translations"]=translations; result["available_languages"]=Json::Value(Json::arrayValue);
+    for (const auto &entry : translations) result["available_languages"].append(entry["code"]);
+    if (!translations.empty()) result["title"]=translations[0]["title"];
+    for (const auto &entry : translations) if (entry["code"]==language) result["title"]=entry["title"];
+    result["background_url"]=row["effective_background_key"].isNull() ? Json::Value() : Json::Value(Storage().publicUrl(row["effective_background_key"].as<std::string>()));
+    result["has_own_background"]=!row["background_key"].isNull();
+    return result;
+}
+Json::Value Store::node(const std::string &slug,const std::string &language) const {
+    auto rows=db_->execSqlSync("SELECT * FROM published_nodes WHERE slug=$1",slug);
+    ensure(!rows.empty(),404,"node_not_found");
+    auto result=summary(rows[0],language);
+    auto ancestors=db_->execSqlSync("SELECT * FROM published_nodes WHERE path @> $1::ltree ORDER BY nlevel(path)",rows[0]["path"].as<std::string>());
+    result["breadcrumbs"]=Json::Value(Json::arrayValue);
+    for (const auto &row : ancestors) result["breadcrumbs"].append(summary(row,language));
+    return result;
+}
+Json::Value Store::children(const std::string &slug,const std::string &language) const {
+    Json::Value result; result["items"]=Json::Value(Json::arrayValue);
+    if (slug.empty()) {
+        auto rows=db_->execSqlSync("SELECT * FROM published_nodes WHERE nlevel(path)=1 ORDER BY slug");
+        for (const auto &row : rows) result["items"].append(summary(row,language));
+    } else {
+        auto parent=node(slug,language);
+        auto rows=db_->execSqlSync("SELECT * FROM published_nodes WHERE path <@ $1::ltree AND nlevel(path)=nlevel($1::ltree)+1 ORDER BY slug",parent["path"].asString());
+        for (const auto &row : rows) result["items"].append(summary(row,language));
+    }
+    return result;
+}
+Json::Value Store::translation(const std::string &slug,const std::string &language) const {
+    auto details=node(slug,language);
+    auto rows=db_->execSqlSync("SELECT v.*,l.code AS language,n.slug,n.id AS node_id FROM nodes n JOIN translations t ON t.node_id=n.id JOIN languages l ON l.id=t.language_id JOIN versions v ON v.id=t.current_version_id WHERE n.slug=$1 AND l.code=$2 AND n.deleted_at IS NULL",slug,language);
+    if (rows.empty()) {
+        Json::Value missing=errorBody("translation_not_available");
+        missing["available_languages"]=details["available_languages"]; missing["language"]=language; missing["slug"]=slug;
+        return missing;
+    }
+    auto result=version(rows[0]);
+    result["node_id"]=rows[0]["node_id"].as<std::string>(); result["slug"]=slug; result["language"]=language;
+    result["available_languages"]=details["available_languages"]; result["background_url"]=details["background_url"];
+    return result;
+}
+Json::Value Store::history(const std::string &slug,const std::string &language,const std::string &before,int limit) const {
+    auto current=translation(slug,language);
+    if (current.isMember("error")) return current;
+    if (!before.empty()) requireUuid(before);
+    auto translationId=current["translation_id"].asString();
+    if (!before.empty()) ensure(!db_->execSqlSync("SELECT id FROM versions WHERE id=$1::uuid AND translation_id=$2::uuid",before,translationId).empty(),400,"invalid_history_cursor");
+    auto rows=db_->execSqlSync("SELECT id,translation_id,title,markdown,author_id,created_at FROM versions WHERE translation_id=$1::uuid AND (NULLIF($2,'') IS NULL OR (created_at,id)<(SELECT created_at,id FROM versions WHERE id=NULLIF($2,'')::uuid)) ORDER BY created_at DESC,id DESC LIMIT $3::int",translationId,before,limit+1);
+    Json::Value result; result["items"]=Json::Value(Json::arrayValue); result["next_cursor"]=Json::Value();
+    for (size_t index=0;index<rows.size() && index<static_cast<size_t>(limit);++index) result["items"].append(version(rows[index]));
+    if (rows.size()>static_cast<size_t>(limit)) result["next_cursor"]=result["items"][limit-1]["id"];
+    result["current_version_id"]=current["id"];
+    return result;
+}
+Json::Value Store::diff(const std::string &before,const std::string &after) const {
+    requireUuid(before); requireUuid(after);
+    auto rows=db_->execSqlSync("SELECT v.* FROM versions v JOIN translations t ON t.id=v.translation_id JOIN nodes n ON n.id=t.node_id WHERE v.id IN ($1::uuid,$2::uuid) AND n.deleted_at IS NULL",before,after);
+    Json::Value left,right;
+    for (const auto &row : rows) { auto value=version(row); if (value["id"]==before) left=value; if (value["id"]==after) right=value; }
+    ensure(!left.isNull() && !right.isNull(),404,"version_not_found");
+    ensure(left["translation_id"]==right["translation_id"],400,"versions_belong_to_different_translations");
+    Json::Value result; result["from"]=left; result["to"]=right;
+    try { result["lines"]=diffJson(left["markdown"].asString(),right["markdown"].asString()); }
+    catch (const std::length_error &) { throw ApiError(422,"diff_too_complex"); }
+    return result;
+}
+Json::Value Store::search(const std::string &query,const std::string &language,const std::string &branch,int offset,int limit) const {
+    auto languages=db_->execSqlSync("SELECT id FROM languages WHERE code=$1",language);
+    ensure(!languages.empty(),400,"unsupported_language");
+    std::string path;
+    if (!branch.empty()) path=node(branch,language)["path"].asString();
+    auto rows=db_->execSqlSync("SELECT n.id AS node_id,n.slug,t.id AS translation_id,v.id AS version_id,v.title,l.code AS language,ts_headline(l.search_config,v.markdown,websearch_to_tsquery(l.search_config,$1),'StartSel=«HL»,StopSel=«/HL»,MaxWords=36,MinWords=12') AS excerpt,ts_rank_cd(t.search_vector,websearch_to_tsquery(l.search_config,$1)) AS rank FROM translations t JOIN languages l ON l.id=t.language_id JOIN versions v ON v.id=t.current_version_id JOIN nodes n ON n.id=t.node_id WHERE n.deleted_at IS NULL AND l.code=$2 AND t.search_vector @@ websearch_to_tsquery(l.search_config,$1) AND (NULLIF($3,'') IS NULL OR n.path <@ NULLIF($3,'')::ltree) ORDER BY rank DESC,n.slug LIMIT $4::int OFFSET $5::int",query,language,path,limit+1,offset);
+    Json::Value result; result["items"]=Json::Value(Json::arrayValue);
+    for (size_t index=0;index<rows.size() && index<static_cast<size_t>(limit);++index) {
+        Json::Value item;
+        for (auto key : {"node_id","slug","translation_id","version_id","title","language","excerpt"}) item[key]=rows[index][key].as<std::string>();
+        result["items"].append(item);
+    }
+    result["has_more"]=rows.size()>static_cast<size_t>(limit); result["offset"]=offset;
+    return result;
+}
+Json::Value Store::seed(const Json::Value &input) {
+    auto title=input["title"].asString(),text=sanitizeMarkdown(input["markdown"].asString()),language=input["language"].asString();
+    auto slug=input.get("slug",slugFromTitle(title)).asString();
+    auto author=input["author_id"].asString();
+    ensure(validSlug(slug) && !title.empty() && title.size()<=250 && text.size()<=1048576,400,"invalid_seed_content");
+    requireUuid(author);
+    std::string nodeId;
+    transact(db_,[&](const Transaction &tx) {
+        tx->execSqlSync("SELECT pg_advisory_xact_lock(418026)");
+        auto lang=tx->execSqlSync("SELECT id FROM languages WHERE code=$1",language);
+        ensure(!lang.empty(),400,"unsupported_language");
+        auto existing=tx->execSqlSync("SELECT id FROM nodes WHERE slug=$1 AND deleted_at IS NULL",slug);
+        if (existing.empty()) {
+            auto label=slug; std::replace(label.begin(),label.end(),'-','_');
+            auto path=label;
+            auto parent=input.get("parent_slug","").asString();
+            if (!parent.empty()) {
+                auto rows=tx->execSqlSync("SELECT path FROM nodes WHERE slug=$1 AND deleted_at IS NULL",parent);
+                ensure(!rows.empty(),404,"parent_not_found"); path=rows[0]["path"].as<std::string>()+"."+label;
+            }
+            nodeId=tx->execSqlSync("INSERT INTO nodes(slug,path) VALUES($1,$2::ltree) RETURNING id",slug,path)[0]["id"].as<std::string>();
+        } else nodeId=existing[0]["id"].as<std::string>();
+        auto translations=tx->execSqlSync("INSERT INTO translations(node_id,language_id) VALUES($1::uuid,$2::int) ON CONFLICT(node_id,language_id) DO UPDATE SET node_id=EXCLUDED.node_id RETURNING id,current_version_id",nodeId,lang[0]["id"].as<int>());
+        auto translationId=translations[0]["id"].as<std::string>();
+        if (!translations[0]["current_version_id"].isNull()) {
+            auto old=tx->execSqlSync("SELECT title,markdown FROM versions WHERE id=$1::uuid",translations[0]["current_version_id"].as<std::string>());
+            if (old[0]["title"].as<std::string>()==title && old[0]["markdown"].as<std::string>()==text) return;
+        }
+        auto id=tx->execSqlSync("INSERT INTO versions(translation_id,title,markdown,author_id) VALUES($1::uuid,$2,$3,$4::uuid) RETURNING id",translationId,title,text,author)[0]["id"].as<std::string>();
+        tx->execSqlSync("UPDATE translations SET current_version_id=$2::uuid WHERE id=$1::uuid",translationId,id);
+    });
+    return translation(slug,language);
+}
+}

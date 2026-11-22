@@ -169,6 +169,7 @@ services:
     <<: *backend
     environment:
       SERVICE_NAME: article-service
+      ARTICLE_SEED_SECRET: ${ARTICLE_SEED_SECRET}
       STORAGE_REGION: ${STORAGE_REGION}
       DATABASE_URL: host=postgres port=5432 dbname=article_service user=article_service password=${ARTICLE_SERVICE_DB_PASSWORD}
       REDIS_HOST: redis
