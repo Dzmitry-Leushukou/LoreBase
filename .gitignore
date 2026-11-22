@@ -1,4 +1,10 @@
-*/uploads
-*/build
-*.vscode
-*.env
+.env
+.env.*
+!.env.example
+build/
+node_modules/
+dist/
+__pycache__/
+*.pyc
+*.log
+.vscode/

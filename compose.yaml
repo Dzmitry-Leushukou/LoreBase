@@ -1,29 +1,214 @@
-
+name: lorebase
+x-backend: &backend
+  image: lorebase-backend:local
+  pull_policy: never
+  restart: unless-stopped
+  networks: [internal]
+  healthcheck:
+    test: [CMD, curl, -fsS, http://localhost:8080/health]
+    interval: 5s
+    timeout: 3s
+    retries: 30
+  depends_on:
+    postgres: {condition: service_healthy}
+    redis: {condition: service_healthy}
+    rabbitmq: {condition: service_healthy}
+    minio-init: {condition: service_completed_successfully}
 services:
-  user_db:
-    image: postgres:18.6
+  postgres:
+    image: postgres:19
     restart: unless-stopped
-    env_file:
-      - ./src/UserService/.env
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      GATEWAY_DB_PASSWORD: ${GATEWAY_DB_PASSWORD}
+      USER_SERVICE_DB_PASSWORD: ${USER_SERVICE_DB_PASSWORD}
+      ARTICLE_SERVICE_DB_PASSWORD: ${ARTICLE_SERVICE_DB_PASSWORD}
+      COMMENT_SERVICE_DB_PASSWORD: ${COMMENT_SERVICE_DB_PASSWORD}
+      REPORT_SERVICE_DB_PASSWORD: ${REPORT_SERVICE_DB_PASSWORD}
+      NOTIFICATION_SERVICE_DB_PASSWORD: ${NOTIFICATION_SERVICE_DB_PASSWORD}
     volumes:
-      - user_data:/var/lib/postgresql
-      - ./src/UserService/database/init:/docker-entrypoint-initdb.d
+      - postgres:/var/lib/postgresql
+      - ./infra/postgres-init.sh:/docker-entrypoint-initdb.d/10-services.sh:ro
+    networks: [internal]
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U \"$${POSTGRES_USER}\" -d \"$${POSTGRES_DB}\""]
+      test: [CMD-SHELL, pg_isready -U postgres]
       interval: 3s
       timeout: 3s
-      retries: 10
-
-  user_service:
+      retries: 30
+  redis:
+    image: redis:8-alpine
+    restart: unless-stopped
+    command: [redis-server, --appendonly, 'yes']
+    volumes: [redis:/data]
+    networks: [internal]
+    healthcheck:
+      test: [CMD, redis-cli, ping]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+  rabbitmq:
+    image: rabbitmq:4-alpine
+    restart: unless-stopped
+    environment:
+      RABBITMQ_DEFAULT_USER: ${RABBITMQ_USER}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD}
+    volumes: [rabbitmq:/var/lib/rabbitmq]
+    networks: [internal]
+    healthcheck:
+      test: [CMD, rabbitmq-diagnostics, -q, ping]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+  minio:
+    image: lorebase-minio:local
+    restart: unless-stopped
     build:
-      context: ./src
-      dockerfile: UserService/Dockerfile
-    env_file:
-      - ./src/UserService/.env
+      context: .
+      dockerfile: infra/minio.Dockerfile
+    command: server /data
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD}
+    ports: ['127.0.0.1:${MINIO_PORT}:9000']
+    volumes: [minio:/data]
+    networks: [internal, edge]
+    healthcheck:
+      test: [CMD, curl, -fsS, http://localhost:9000/minio/health/live]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+  minio-init:
+    image: lorebase-mc:local
+    build:
+      context: .
+      dockerfile: infra/mc.Dockerfile
+    entrypoint: [sh, /init.sh]
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD}
+      GATEWAY_STORAGE_KEY: ${GATEWAY_STORAGE_KEY}
+      GATEWAY_STORAGE_SECRET: ${GATEWAY_STORAGE_SECRET}
+      USER_SERVICE_STORAGE_KEY: ${USER_SERVICE_STORAGE_KEY}
+      USER_SERVICE_STORAGE_SECRET: ${USER_SERVICE_STORAGE_SECRET}
+      ARTICLE_SERVICE_STORAGE_KEY: ${ARTICLE_SERVICE_STORAGE_KEY}
+      ARTICLE_SERVICE_STORAGE_SECRET: ${ARTICLE_SERVICE_STORAGE_SECRET}
+      COMMENT_SERVICE_STORAGE_KEY: ${COMMENT_SERVICE_STORAGE_KEY}
+      COMMENT_SERVICE_STORAGE_SECRET: ${COMMENT_SERVICE_STORAGE_SECRET}
+      REPORT_SERVICE_STORAGE_KEY: ${REPORT_SERVICE_STORAGE_KEY}
+      REPORT_SERVICE_STORAGE_SECRET: ${REPORT_SERVICE_STORAGE_SECRET}
+      NOTIFICATION_SERVICE_STORAGE_KEY: ${NOTIFICATION_SERVICE_STORAGE_KEY}
+      NOTIFICATION_SERVICE_STORAGE_SECRET: ${NOTIFICATION_SERVICE_STORAGE_SECRET}
+    volumes: [./infra/minio-init.sh:/init.sh:ro]
+    networks: [internal]
     depends_on:
-      user_db:
-        condition: service_healthy
-    image: lorebase-user_service
-
+      minio: {condition: service_healthy}
+  gateway:
+    <<: *backend
+    build:
+      context: .
+      dockerfile: gateway/Dockerfile
+    ports: ['127.0.0.1:${GATEWAY_PORT}:8080']
+    networks: [internal, edge]
+    environment:
+      SERVICE_NAME: gateway
+      DATABASE_URL: host=postgres port=5432 dbname=gateway user=gateway password=${GATEWAY_DB_PASSWORD}
+      REDIS_HOST: redis
+      RABBITMQ_HOST: rabbitmq
+      RABBITMQ_USER: ${RABBITMQ_USER}
+      RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD}
+      EVENT_EXCHANGE: ${EVENT_EXCHANGE}
+      STORAGE_BUCKET: gateway
+      STORAGE_KEY: ${GATEWAY_STORAGE_KEY}
+      STORAGE_SECRET: ${GATEWAY_STORAGE_SECRET}
+      STORAGE_ENDPOINT: http://minio:9000
+      STORAGE_PUBLIC_ENDPOINT: http://localhost:${MINIO_PORT}
+      PORT: '8080'
+  user-service:
+    <<: *backend
+    environment:
+      SERVICE_NAME: user-service
+      DATABASE_URL: host=postgres port=5432 dbname=user_service user=user_service password=${USER_SERVICE_DB_PASSWORD}
+      REDIS_HOST: redis
+      RABBITMQ_HOST: rabbitmq
+      RABBITMQ_USER: ${RABBITMQ_USER}
+      RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD}
+      EVENT_EXCHANGE: ${EVENT_EXCHANGE}
+      STORAGE_BUCKET: user-service
+      STORAGE_KEY: ${USER_SERVICE_STORAGE_KEY}
+      STORAGE_SECRET: ${USER_SERVICE_STORAGE_SECRET}
+      STORAGE_ENDPOINT: http://minio:9000
+      STORAGE_PUBLIC_ENDPOINT: http://localhost:${MINIO_PORT}
+      PORT: '8080'
+  article-service:
+    <<: *backend
+    environment:
+      SERVICE_NAME: article-service
+      DATABASE_URL: host=postgres port=5432 dbname=article_service user=article_service password=${ARTICLE_SERVICE_DB_PASSWORD}
+      REDIS_HOST: redis
+      RABBITMQ_HOST: rabbitmq
+      RABBITMQ_USER: ${RABBITMQ_USER}
+      RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD}
+      EVENT_EXCHANGE: ${EVENT_EXCHANGE}
+      STORAGE_BUCKET: article-service
+      STORAGE_KEY: ${ARTICLE_SERVICE_STORAGE_KEY}
+      STORAGE_SECRET: ${ARTICLE_SERVICE_STORAGE_SECRET}
+      STORAGE_ENDPOINT: http://minio:9000
+      STORAGE_PUBLIC_ENDPOINT: http://localhost:${MINIO_PORT}
+      PORT: '8080'
+  comment-service:
+    <<: *backend
+    environment:
+      SERVICE_NAME: comment-service
+      DATABASE_URL: host=postgres port=5432 dbname=comment_service user=comment_service password=${COMMENT_SERVICE_DB_PASSWORD}
+      REDIS_HOST: redis
+      RABBITMQ_HOST: rabbitmq
+      RABBITMQ_USER: ${RABBITMQ_USER}
+      RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD}
+      EVENT_EXCHANGE: ${EVENT_EXCHANGE}
+      STORAGE_BUCKET: comment-service
+      STORAGE_KEY: ${COMMENT_SERVICE_STORAGE_KEY}
+      STORAGE_SECRET: ${COMMENT_SERVICE_STORAGE_SECRET}
+      STORAGE_ENDPOINT: http://minio:9000
+      STORAGE_PUBLIC_ENDPOINT: http://localhost:${MINIO_PORT}
+      PORT: '8080'
+  report-service:
+    <<: *backend
+    environment:
+      SERVICE_NAME: report-service
+      DATABASE_URL: host=postgres port=5432 dbname=report_service user=report_service password=${REPORT_SERVICE_DB_PASSWORD}
+      REDIS_HOST: redis
+      RABBITMQ_HOST: rabbitmq
+      RABBITMQ_USER: ${RABBITMQ_USER}
+      RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD}
+      EVENT_EXCHANGE: ${EVENT_EXCHANGE}
+      STORAGE_BUCKET: report-service
+      STORAGE_KEY: ${REPORT_SERVICE_STORAGE_KEY}
+      STORAGE_SECRET: ${REPORT_SERVICE_STORAGE_SECRET}
+      STORAGE_ENDPOINT: http://minio:9000
+      STORAGE_PUBLIC_ENDPOINT: http://localhost:${MINIO_PORT}
+      PORT: '8080'
+  notification-service:
+    <<: *backend
+    environment:
+      SERVICE_NAME: notification-service
+      DATABASE_URL: host=postgres port=5432 dbname=notification_service user=notification_service password=${NOTIFICATION_SERVICE_DB_PASSWORD}
+      REDIS_HOST: redis
+      RABBITMQ_HOST: rabbitmq
+      RABBITMQ_USER: ${RABBITMQ_USER}
+      RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD}
+      EVENT_EXCHANGE: ${EVENT_EXCHANGE}
+      STORAGE_BUCKET: notification-service
+      STORAGE_KEY: ${NOTIFICATION_SERVICE_STORAGE_KEY}
+      STORAGE_SECRET: ${NOTIFICATION_SERVICE_STORAGE_SECRET}
+      STORAGE_ENDPOINT: http://minio:9000
+      STORAGE_PUBLIC_ENDPOINT: http://localhost:${MINIO_PORT}
+      PORT: '8080'
+networks:
+  internal:
+    internal: true
+  edge: {}
 volumes:
-  user_data:
+  postgres: {}
+  redis: {}
+  rabbitmq: {}
+  minio: {}
