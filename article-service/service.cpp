@@ -12,15 +12,31 @@ int integer(const Request &request,const std::string &name,int fallback,int maxi
     return number;
 }
 }
-Service::Service(Store store) : store_(std::move(store)) {}
+Service::Service(Store store,Database db,EventBus &events) : store_(std::move(store)),proposals_(std::move(db),events) {}
 void Service::install() {
     apiRoute("/(?:nodes(?:/.*)?|search|diff)",{drogon::Get},[this](const Request &request) { return read(request); });
-    apiRoute("/internal/seed",{drogon::Post},[this](const Request &request) {
-        auto expected=env("ARTICLE_SEED_SECRET");
-        ensure(!expected.empty() && request->getHeader("x-seed-secret")==expected,403,"seed_access_denied");
-        auto body=requestBody(request);
-        for (auto key : {"title","markdown","language","author_id"}) ensure(body[key].isString(),400,std::string(key)+"_required");
-        return jsonResponse(store_.seed(body));
+    apiRoute("/(?:proposals(?:/.*)?|moderation/proposals/.*)",{drogon::Get,drogon::Post},[this](const Request &request) {
+        auto actor=identity(request);
+        auto parts=pathParts(request->path());
+        if (parts.size()==1 && request->method()==drogon::Post) return jsonResponse(proposals_.create(actor,requestBody(request)),201);
+        if (parts.size()==2 && request->method()==drogon::Get) return jsonResponse(proposals_.get(actor,parts[1]));
+        if (parts.size()==3 && parts[0]=="proposals" && parts[2]=="images" && request->method()==drogon::Post) return jsonResponse(proposals_.upload(actor,parts[1],requestBody(request)));
+        if (parts.size()==3 && parts[0]=="moderation" && parts[2]=="next" && request->method()==drogon::Post) {
+            auto proposal=proposals_.next(actor);
+            return jsonResponse(proposal,proposal.isNull() ? 204 : 200);
+        }
+        if (parts.size()==4 && parts[0]=="moderation" && (parts[3]=="approve" || parts[3]=="reject") && request->method()==drogon::Post)
+            return jsonResponse(proposals_.decide(actor,parts[2],parts[3]=="approve",request->body().empty() ? Json::Value(Json::objectValue) : requestBody(request)));
+        throw ApiError(404,"endpoint_not_found");
+    });
+    apiRoute("/internal/edits",{drogon::Get},[this](const Request &request) { return jsonResponse(proposals_.own(identity(request),request->getParameter("before"),integer(request,"limit",30,100))); });
+    maintenance_=std::jthread([this](std::stop_token stop) {
+        while (!stop.stop_requested()) {
+            try { proposals_.cleanup(); }
+            catch (const std::exception &error) { log("error","image_cleanup_failed",error.what()); }
+            std::unique_lock lock(maintenanceMutex_);
+            maintenanceWake_.wait_for(lock,stop,std::chrono::seconds(900),[] { return false; });
+        }
     });
 }
 drogon::HttpResponsePtr Service::read(const Request &request) {

@@ -2,9 +2,7 @@ import argparse
 import json
 import os
 from pathlib import Path
-import subprocess
 import urllib.error
-import urllib.parse
 import urllib.request
 
 CONFIG = dict(line.split('=', 1) for line in (Path(__file__).resolve().parents[1] / '.env').read_text().splitlines() if line and not line.startswith('#'))
@@ -53,11 +51,15 @@ def ensure_users():
     return users
 
 
-def internal_seed(payload):
-    result = subprocess.run(['docker', 'compose', 'exec', '-T', 'article-service', '/app/bin/article_seed'], input=json.dumps(payload), capture_output=True, text=True, encoding='utf-8', cwd=Path(__file__).resolve().parents[1], timeout=30)
-    if result.returncode:
-        raise RuntimeError('Internal article seeding failed: ' + result.stderr[-1000:])
-    return json.loads(result.stdout)
+def submit_and_approve(payload, author_token, moderator_token):
+    proposal = checked('POST', '/proposals', payload, author_token, expected=201)
+    leased = checked('POST', '/moderation/proposals/next', {}, moderator_token)
+    if leased['id'] != proposal['id']:
+        raise RuntimeError('Another proposal is ahead of the demo seed in the moderation queue: ' + leased['id'])
+    resolved = checked('POST', '/moderation/proposals/' + proposal['id'] + '/approve', {}, moderator_token)
+    if resolved['status'] != 'approved':
+        raise RuntimeError('Demo proposal was not approved: ' + str(resolved))
+    return resolved
 
 
 ARTICLES = [
@@ -83,22 +85,43 @@ def seed_articles(users):
                 continue
             if status != 404:
                 raise RuntimeError('Cannot inspect demo article: ' + str(existing))
-            payload = {'slug': slug, 'parent_slug': parent or '', 'language': language, 'title': heading, 'markdown': '# ' + heading + '\n\n' + markdown + '\n', 'author_id': users['user']['user']['id']}
-            internal_seed(payload)
+            node_status, node = api('GET', '/nodes/' + slug)
+            payload = {'language': language, 'title': heading, 'markdown': '# ' + heading + '\n\n' + markdown + '\n'}
+            if node_status == 200:
+                payload.update({'type': 'new_translation', 'node_id': node['id']})
+            else:
+                payload.update({'type': 'new_article' if parent else 'new_root', 'slug': slug})
+                if parent:
+                    payload['parent_id'] = checked('GET', '/nodes/' + parent)['id']
+            submit_and_approve(payload, users['user']['access_token'], users['moderator']['access_token'])
             if slug in ('geralt-of-rivia', 'rampart') and language == 'en':
-                payload['markdown'] += '\n## Field notes\n\nCommunity researchers continue to improve this article.\n'
-                internal_seed(payload)
+                current = checked('GET', '/nodes/' + slug + '/translations/en')
+                update = {'type': 'text_change', 'translation_id': current['translation_id'], 'base_version_id': current['id'], 'markdown': current['markdown'] + '\n## Field notes\n\nCommunity researchers continue to improve this article.\n'}
+                submit_and_approve(update, users['user']['access_token'], users['moderator']['access_token'])
             created += 1
     return created
+
+
+def seed_pending(users):
+    marker = 'A field report awaiting community review.'
+    own = checked('GET', '/users/me/edits?limit=100', token=users['user']['access_token'])['items']
+    for item in own:
+        if item['status'] == 'pending' and marker in (item.get('new_text') or ''):
+            return item['id']
+    current = checked('GET', '/nodes/geralt-of-rivia/translations/en')
+    proposal = checked('POST', '/proposals', {'type': 'text_change', 'translation_id': current['translation_id'], 'base_version_id': current['id'], 'markdown': current['markdown'] + '\n' + marker + '\n'}, users['user']['access_token'], expected=201)
+    return proposal['id']
 
 
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument('--users-only', action='store_true')
+    parser.add_argument('--published-only', action='store_true')
     options = parser.parse_args()
     users = ensure_users()
     count = 0 if options.users_only else seed_articles(users)
-    print(json.dumps({'users': {role: session['user']['login'] for role, session in users.items()}, 'created_translations': count}, ensure_ascii=False))
+    pending = None if options.users_only or options.published_only else seed_pending(users)
+    print(json.dumps({'pending_proposal': pending, 'users': {role: session['user']['login'] for role, session in users.items()}, 'created_translations': count}, ensure_ascii=False))
 
 
 if __name__ == '__main__':

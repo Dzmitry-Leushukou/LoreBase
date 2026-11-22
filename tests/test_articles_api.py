@@ -5,13 +5,14 @@ import sys
 import unittest
 import uuid
 from urllib.parse import quote
-from api_support import request, register
+from api_support import request, register, login, root_login
+from proposal_support import propose, decide
 
 
 class ArticleApiTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        result = subprocess.run([sys.executable, 'scripts/seed.py'], capture_output=True, text=True, encoding='utf-8', timeout=90)
+        result = subprocess.run([sys.executable, 'scripts/seed.py', '--published-only'], capture_output=True, text=True, encoding='utf-8', timeout=90)
         if result.returncode:
             raise AssertionError('Demo seeding failed: ' + result.stderr[-1500:])
 
@@ -33,7 +34,7 @@ class ArticleApiTests(unittest.TestCase):
         russian = self.check(200, request('GET', '/nodes/geralt-of-rivia/translations/ru'))
         self.assertEqual('Геральт из Ривии', russian['title'])
         before = self.check(200, request('GET', '/nodes/geralt-of-rivia/translations/en/history'))
-        result = subprocess.run([sys.executable, 'scripts/seed.py'], capture_output=True, text=True, encoding='utf-8', timeout=90)
+        result = subprocess.run([sys.executable, 'scripts/seed.py', '--published-only'], capture_output=True, text=True, encoding='utf-8', timeout=90)
         self.assertEqual(0, result.returncode, result.stderr[-1000:])
         self.assertEqual(0, json.loads(result.stdout)['created_translations'])
         after = self.check(200, request('GET', '/nodes/geralt-of-rivia/translations/en/history'))
@@ -62,10 +63,15 @@ class ArticleApiTests(unittest.TestCase):
         account = register('content')
         slug = 'test-' + uuid.uuid4().hex
         def seed(markdown):
-            payload = {'slug': slug, 'parent_slug': 'the-witcher', 'language': 'en', 'title': 'Research archive', 'markdown': markdown, 'author_id': account['id']}
-            result = subprocess.run(['docker', 'compose', 'exec', '-T', 'article-service', '/app/bin/article_seed'], input=json.dumps(payload), capture_output=True, text=True, encoding='utf-8', timeout=30)
-            self.assertEqual(0, result.returncode, result.stderr[-1000:])
-            return json.loads(result.stdout)
+            status, current = request('GET', '/nodes/' + slug + '/translations/en')
+            if status == 200:
+                payload = {'type': 'text_change', 'translation_id': current['translation_id'], 'base_version_id': current['id'], 'markdown': markdown}
+            else:
+                parent = self.check(200, request('GET', '/nodes/the-witcher'))
+                payload = {'type': 'new_article', 'slug': slug, 'parent_id': parent['id'], 'language': 'en', 'title': 'Research archive', 'markdown': markdown}
+            proposal = propose(login(account['login'])['access_token'], **payload)
+            decide(proposal, root_login())
+            return self.check(200, request('GET', '/nodes/' + slug + '/translations/en'))
         first = seed('archivedquartz\n<script>alert(1)</script>\n[[the-witcher]]\n')
         self.assertNotIn('<script>', first['markdown'])
         self.assertIn('[[the-witcher]]', first['markdown'])

@@ -102,37 +102,4 @@ Json::Value Store::search(const std::string &query,const std::string &language,c
     result["has_more"]=rows.size()>static_cast<size_t>(limit); result["offset"]=offset;
     return result;
 }
-Json::Value Store::seed(const Json::Value &input) {
-    auto title=input["title"].asString(),text=sanitizeMarkdown(input["markdown"].asString()),language=input["language"].asString();
-    auto slug=input.get("slug",slugFromTitle(title)).asString();
-    auto author=input["author_id"].asString();
-    ensure(validSlug(slug) && !title.empty() && title.size()<=250 && text.size()<=1048576,400,"invalid_seed_content");
-    requireUuid(author);
-    std::string nodeId;
-    transact(db_,[&](const Transaction &tx) {
-        tx->execSqlSync("SELECT pg_advisory_xact_lock(418026)");
-        auto lang=tx->execSqlSync("SELECT id FROM languages WHERE code=$1",language);
-        ensure(!lang.empty(),400,"unsupported_language");
-        auto existing=tx->execSqlSync("SELECT id FROM nodes WHERE slug=$1 AND deleted_at IS NULL",slug);
-        if (existing.empty()) {
-            auto label=slug; std::replace(label.begin(),label.end(),'-','_');
-            auto path=label;
-            auto parent=input.get("parent_slug","").asString();
-            if (!parent.empty()) {
-                auto rows=tx->execSqlSync("SELECT path FROM nodes WHERE slug=$1 AND deleted_at IS NULL",parent);
-                ensure(!rows.empty(),404,"parent_not_found"); path=rows[0]["path"].as<std::string>()+"."+label;
-            }
-            nodeId=tx->execSqlSync("INSERT INTO nodes(slug,path) VALUES($1,$2::ltree) RETURNING id",slug,path)[0]["id"].as<std::string>();
-        } else nodeId=existing[0]["id"].as<std::string>();
-        auto translations=tx->execSqlSync("INSERT INTO translations(node_id,language_id) VALUES($1::uuid,$2::int) ON CONFLICT(node_id,language_id) DO UPDATE SET node_id=EXCLUDED.node_id RETURNING id,current_version_id",nodeId,lang[0]["id"].as<int>());
-        auto translationId=translations[0]["id"].as<std::string>();
-        if (!translations[0]["current_version_id"].isNull()) {
-            auto old=tx->execSqlSync("SELECT title,markdown FROM versions WHERE id=$1::uuid",translations[0]["current_version_id"].as<std::string>());
-            if (old[0]["title"].as<std::string>()==title && old[0]["markdown"].as<std::string>()==text) return;
-        }
-        auto id=tx->execSqlSync("INSERT INTO versions(translation_id,title,markdown,author_id) VALUES($1::uuid,$2,$3,$4::uuid) RETURNING id",translationId,title,text,author)[0]["id"].as<std::string>();
-        tx->execSqlSync("UPDATE translations SET current_version_id=$2::uuid WHERE id=$1::uuid",translationId,id);
-    });
-    return translation(slug,language);
-}
 }

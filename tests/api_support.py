@@ -18,7 +18,8 @@ def request(method, path, body=None, token=None, headers=None):
     req = urllib.request.Request(BASE_URL + path, data=data, headers=values, method=method)
     try:
         with urllib.request.urlopen(req, timeout=25) as response:
-            return response.status, json.load(response)
+            raw = response.read()
+            return response.status, json.loads(raw) if raw else None
     except urllib.error.HTTPError as error:
         raw = error.read()
         error.close()

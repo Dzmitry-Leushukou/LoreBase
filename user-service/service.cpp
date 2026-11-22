@@ -97,8 +97,15 @@ drogon::HttpResponsePtr Service::accounts(const Request &request) {
     }
     if (request->path()=="/users/me" && method==drogon::Get) return jsonResponse(store_.byId(actor.id).json());
     if (request->path()=="/users/me/edits" && method==drogon::Get) {
-        Json::Value result; result["items"] = Json::Value(Json::arrayValue);
-        return jsonResponse(result);
+        auto upstream=drogon::HttpRequest::newHttpRequest();
+        upstream->setPath("/internal/edits");
+        for (auto key : {"before","limit"}) if (!request->getParameter(key).empty()) upstream->setParameter(key,request->getParameter(key));
+        upstream->addHeader("X-User-Id",actor.id); upstream->addHeader("X-User-Role",actor.role);
+        upstream->addHeader("X-User-Permissions",compactJson(actor.permissions));
+        thread_local auto client=drogon::HttpClient::newHttpClient(env("ARTICLE_SERVICE_URL","http://article-service:8080"));
+        auto [status,response]=client->sendRequest(upstream,15);
+        ensure(status==drogon::ReqResult::Ok && response,503,"article_service_unavailable");
+        return response;
     }
     if (request->path()=="/users/me" && method==drogon::Patch) {
         ensure(actor.permits("profile.manage"),403,"permission_denied");

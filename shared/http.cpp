@@ -1,7 +1,7 @@
 #include "shared/http.hpp"
 namespace lore {
 drogon::HttpResponsePtr jsonResponse(const Json::Value &body, int status) {
-    auto response = drogon::HttpResponse::newHttpJsonResponse(body);
+    auto response = status==204 || status==304 ? drogon::HttpResponse::newHttpResponse() : drogon::HttpResponse::newHttpJsonResponse(body);
     response->setStatusCode(static_cast<drogon::HttpStatusCode>(status));
     return response;
 }

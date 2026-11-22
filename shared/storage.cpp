@@ -57,12 +57,23 @@ std::string Storage::publicUrl(const std::string &key) const {
     return env("STORAGE_PUBLIC_ENDPOINT") + "/" + env("STORAGE_BUCKET") + "/" + uriEncode(key, true);
 }
 std::string Storage::download(const std::string &key) const {
-    auto url = signedUrl("GET", key);
+    auto response=send("GET",key);
+    ensure(response->statusCode()==drogon::k200OK,400,"uploaded_image_not_found");
+    return std::string(response->body());
+}
+drogon::HttpResponsePtr Storage::send(const std::string &method,const std::string &key,const std::map<std::string,std::string> &headers,const std::string &body) const {
+    auto url = signedUrl(method, key, false, headers);
     auto endpoint = env("STORAGE_ENDPOINT");
     auto path = url.substr(endpoint.size());
     auto queryAt = path.find('?');
     auto client = drogon::HttpClient::newHttpClient(endpoint);
     auto request = drogon::HttpRequest::newHttpRequest();
+    request->setMethod(method=="PUT" ? drogon::Put : method=="DELETE" ? drogon::Delete : drogon::Get);
+    if (method=="PUT") request->setBody(body);
+    for (const auto &[name,value] : headers) {
+        if (name=="content-type") request->setContentTypeString(value);
+        else if (name!="content-length") request->addHeader(name,value);
+    }
     request->setPath(path.substr(0, queryAt));
     request->setParameter("X-Amz-Algorithm", "AWS4-HMAC-SHA256");
     auto query = path.substr(queryAt + 1);
@@ -73,7 +84,20 @@ std::string Storage::download(const std::string &key) const {
         request->setParameter(item.substr(0, equals), drogon::utils::urlDecode(item.substr(equals + 1)));
     }
     auto [status, response] = client->sendRequest(request, 10);
-    ensure(status == drogon::ReqResult::Ok && response && response->statusCode() == drogon::k200OK, 400, "uploaded_image_not_found");
-    return std::string(response->body());
+    ensure(status == drogon::ReqResult::Ok && response,503,"storage_unavailable");
+    return response;
+}
+void Storage::put(const std::string &key,const std::string &content,const std::string &format) const {
+    auto response=send("PUT",key,{{"content-length",std::to_string(content.size())},{"content-type","image/"+format}},content);
+    if (response->statusCode()!=drogon::k200OK) {
+        auto body=std::string(response->body());
+        auto start=body.find("<Code>"),end=body.find("</Code>");
+        log("error","storage_put_rejected",std::to_string(response->statusCode())+":"+(start!=std::string::npos && end!=std::string::npos ? body.substr(start+6,end-start-6) : "unknown"));
+    }
+    ensure(response->statusCode()==drogon::k200OK,503,"image_publication_failed");
+}
+void Storage::remove(const std::string &key) const {
+    auto response=send("DELETE",key);
+    ensure(response->statusCode()==drogon::k204NoContent || response->statusCode()==drogon::k200OK || response->statusCode()==drogon::k404NotFound,503,"image_cleanup_failed");
 }
 }
