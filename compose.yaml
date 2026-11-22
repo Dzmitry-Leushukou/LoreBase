@@ -253,6 +253,21 @@ services:
       STORAGE_PUBLIC_ENDPOINT: http://localhost:${MINIO_PORT}
       SERVICE_MAX_BODY_BYTES: ${SERVICE_MAX_BODY_BYTES}
       PORT: '8080'
+  frontend:
+    build:
+      context: ./frontend
+      args:
+        VITE_STORAGE_PORT: ${MINIO_PORT}
+    restart: unless-stopped
+    ports: ['127.0.0.1:${FRONTEND_PORT}:80']
+    networks: [internal, edge]
+    depends_on:
+      gateway: {condition: service_healthy}
+    healthcheck:
+      test: [CMD, wget, -q, -O, /dev/null, http://127.0.0.1/]
+      interval: 5s
+      timeout: 3s
+      retries: 20
 networks:
   internal:
     internal: true

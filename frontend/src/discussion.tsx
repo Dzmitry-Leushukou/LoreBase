@@ -1,0 +1,285 @@
+import { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
+import { MessageCircle, Reply, Trash2, Pencil } from "lucide-react";
+import { api } from "./api";
+import { useAuth } from "./App";
+import { useI18n } from "./i18n";
+import {
+  DateText,
+  Empty,
+  ErrorMessage,
+  Loading,
+  prevent,
+  Submit,
+  useAction,
+} from "./ui";
+import type { Batch, Comment } from "./types";
+export function Discussion({ translation }: { translation: string }) {
+  const { t } = useI18n(),
+    { session } = useAuth(),
+    [revision, setRevision] = useState(0),
+    [text, setText] = useState("");
+  const action = useAction();
+  return (
+    <section className="discussion">
+      <div className="section-heading">
+        <div>
+          <h2>{t("comments")}</h2>
+          <p>{t("commentsDescription")}</p>
+        </div>
+        <MessageCircle size={24} />
+      </div>
+      {session ? (
+        <form
+          onSubmit={prevent(
+            () =>
+              void action.run(async () => {
+                await api(
+                  "/translations/" + translation + "/comments",
+                  "POST",
+                  { text },
+                );
+                setText("");
+                setRevision((x) => x + 1);
+              }),
+          )}
+        >
+          <textarea
+            aria-label={t("comment")}
+            placeholder={t("commentPlaceholder")}
+            value={text}
+            onChange={(e) => setText(e.target.value)}
+            required
+            maxLength={20000}
+          />
+          <ErrorMessage error={action.error} />
+          <Submit busy={action.busy}>{t("postComment")}</Submit>
+        </form>
+      ) : (
+        <Link className="text-link" to="/login">
+          {t("signInRequired")}
+        </Link>
+      )}
+      <CommentBatch translation={translation} revision={revision} />
+    </section>
+  );
+}
+function CommentBatch({
+  translation,
+  parent,
+  revision = 0,
+}: {
+  translation: string;
+  parent?: string;
+  revision?: number;
+}) {
+  const { t } = useI18n(),
+    [items, setItems] = useState<Comment[]>([]),
+    [cursor, setCursor] = useState<string | null>(null),
+    [loaded, setLoaded] = useState(false);
+  const action = useAction(),
+    path = parent
+      ? "/comments/" + parent + "/replies"
+      : "/translations/" + translation + "/comments";
+  async function load(after?: string) {
+    await action.run(async () => {
+      const result = await api<Batch<Comment>>(
+        path + "?limit=3" + (after ? "&after=" + after : ""),
+      );
+      setItems((previous) =>
+        after ? [...previous, ...result.items] : result.items,
+      );
+      setCursor(result.next_cursor);
+      setLoaded(true);
+    });
+  }
+  useEffect(() => {
+    void load();
+  }, [translation, parent, revision]);
+  return (
+    <>
+      <ErrorMessage error={action.error} />
+      {!loaded && action.busy ? (
+        <Loading />
+      ) : (
+        <div className="comment-list">
+          {items.map((item) => (
+            <CommentItem
+              key={item.id}
+              item={item}
+              refresh={() => void load()}
+            />
+          ))}
+        </div>
+      )}
+      {loaded && !items.length && !parent && <Empty text="noComments" />}
+      {cursor && (
+        <button
+          className="button secondary compact"
+          disabled={action.busy}
+          onClick={() => void load(cursor)}
+        >
+          {t(parent ? "moreReplies" : "more")}
+        </button>
+      )}
+    </>
+  );
+}
+function CommentItem({
+  item,
+  refresh,
+}: {
+  item: Comment;
+  refresh: () => void;
+}) {
+  const { t } = useI18n(),
+    { session } = useAuth(),
+    [replies, setReplies] = useState(false),
+    [reply, setReply] = useState(false),
+    [edit, setEdit] = useState(false),
+    [text, setText] = useState(item.text || ""),
+    [replyText, setReplyText] = useState(""),
+    [revision, setRevision] = useState(0),
+    [confirm, setConfirm] = useState(false);
+  const action = useAction(),
+    own = session?.user.id === item.author_id,
+    moderator =
+      session &&
+      ["moderator", "admin", "superadmin"].includes(session.user.role);
+  return (
+    <article className="comment-item">
+      <div className="comment-avatar">
+        {item.author_id.slice(0, 1).toUpperCase()}
+      </div>
+      <div className="comment-content">
+        <div className="comment-meta">
+          <Link to={"/profile/" + item.author_id}>
+            {item.author_id.slice(0, 8)}
+          </Link>
+          <DateText value={item.created_at} />
+        </div>
+        {edit ? (
+          <form
+            onSubmit={prevent(
+              () =>
+                void action.run(async () => {
+                  await api("/comments/" + item.id, "PATCH", { text });
+                  setEdit(false);
+                  refresh();
+                }),
+            )}
+          >
+            <textarea
+              aria-label={t("comment")}
+              value={text}
+              onChange={(e) => setText(e.target.value)}
+              required
+            />
+            <div className="row">
+              <Submit busy={action.busy}>{t("save")}</Submit>
+              <button type="button" onClick={() => setEdit(false)}>
+                {t("cancel")}
+              </button>
+            </div>
+          </form>
+        ) : (
+          <p className={item.deleted ? "deleted" : ""}>
+            {item.deleted ? t("deletedComment") : item.text}
+          </p>
+        )}
+        <ErrorMessage error={action.error} />
+        {!item.deleted && (
+          <div className="comment-actions">
+            {session && (
+              <button onClick={() => setReply(!reply)}>
+                <Reply size={14} />
+                {t("reply")}
+              </button>
+            )}
+            {own && (
+              <button onClick={() => setEdit(!edit)}>
+                <Pencil size={13} />
+                {t("editComment")}
+              </button>
+            )}
+            {(own || moderator) && (
+              <button onClick={() => setConfirm(!confirm)}>
+                <Trash2 size={13} />
+                {t("remove")}
+              </button>
+            )}
+            {session && (
+              <Link to={"/report?type=comment&target=" + item.id}>
+                {t("reportComment")}
+              </Link>
+            )}
+          </div>
+        )}
+        {confirm && (
+          <div className="notice">
+            <p>{t("confirmDelete")}</p>
+            <button
+              className="danger"
+              onClick={() =>
+                void action.run(async () => {
+                  await api("/comments/" + item.id, "DELETE");
+                  setConfirm(false);
+                  refresh();
+                })
+              }
+            >
+              {t("confirm")}
+            </button>
+            <button onClick={() => setConfirm(false)}>{t("cancel")}</button>
+          </div>
+        )}
+        {reply && (
+          <form
+            onSubmit={prevent(
+              () =>
+                void action.run(async () => {
+                  await api(
+                    "/translations/" + item.translation_id + "/comments",
+                    "POST",
+                    { text: replyText, parent_id: item.id },
+                  );
+                  setReplyText("");
+                  setReply(false);
+                  setReplies(true);
+                  setRevision((x) => x + 1);
+                  refresh();
+                }),
+            )}
+          >
+            <textarea
+              aria-label={t("reply")}
+              value={replyText}
+              onChange={(e) => setReplyText(e.target.value)}
+              required
+            />
+            <Submit busy={action.busy}>{t("postReply")}</Submit>
+          </form>
+        )}
+        {(item.has_replies || replies) && (
+          <button
+            className="replies-button"
+            aria-expanded={replies}
+            onClick={() => setReplies(!replies)}
+          >
+            <MessageCircle size={14} />
+            {t("viewReplies")}
+          </button>
+        )}
+        {replies && (
+          <div className="replies">
+            <CommentBatch
+              translation={item.translation_id}
+              parent={item.id}
+              revision={revision}
+            />
+          </div>
+        )}
+      </div>
+    </article>
+  );
+}

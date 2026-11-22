@@ -118,7 +118,8 @@ def seed_pending(users):
         if item['status'] == 'pending' and marker in (item.get('new_text') or ''):
             return item['id']
     current = checked('GET', '/nodes/geralt-of-rivia/translations/en')
-    proposal = checked('POST', '/proposals', {'type': 'text_change', 'translation_id': current['translation_id'], 'base_version_id': current['id'], 'markdown': current['markdown'] + '\n' + marker + '\n'}, users['user']['access_token'], expected=201)
+    addition = marker if marker not in current['markdown'] else 'A newly submitted note awaits source verification.'
+    proposal = checked('POST', '/proposals', {'type': 'text_change', 'translation_id': current['translation_id'], 'base_version_id': current['id'], 'markdown': current['markdown'] + '\n' + addition + '\n'}, users['user']['access_token'], expected=201)
     return proposal['id']
 
 
@@ -137,6 +138,11 @@ def seed_discussion(users, pending_reports):
         if not child:
             child = checked('POST', path, {'text': text, 'parent_id': parent['id']}, users[account]['access_token'], 201)
         parent = child
+    first = next(item for item in checked('GET', path + '?limit=100')['items'] if item.get('text') == 'Which Geralt story would you recommend to a new reader?')
+    direct = checked('GET', '/comments/' + first['id'] + '/replies?limit=100')['items']
+    for text in ['The Sword of Destiny is a great second collection.', 'The games are a good companion to the books.', 'Read the short stories before starting the saga.', 'The audiobooks are another welcoming introduction.']:
+        if not any(item.get('text') == text for item in direct):
+            checked('POST', path, {'text': text, 'parent_id': first['id']}, token, 201)
     for index in range(6):
         text = 'Field note ' + str(index + 1) + ': the books add more context to the games.'
         if not any(item.get('text') == text for item in top):

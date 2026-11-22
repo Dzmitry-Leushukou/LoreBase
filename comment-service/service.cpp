@@ -3,7 +3,12 @@
 namespace lore::comments {
 Service::Service(Database db,EventBus &events) : store_(std::move(db),events) {}
 void Service::install() {
-    apiRoute("/internal/comments/[^/]+",{drogon::Get},[this](const Request &request) { return jsonResponse(store_.get(pathParts(request->path()).back())); });
+    apiRoute("/internal/comments/[^/]+",{drogon::Get},[this](const Request &request) {
+        auto comment=store_.get(pathParts(request->path()).back());
+        try { comment["article"]=serviceGet("article-service","/internal/translations/"+comment["translation_id"].asString()); }
+        catch (const ApiError &error) { if (error.status!=404) throw; }
+        return jsonResponse(comment);
+    });
     apiRoute("/(?:translations/[^/]+/comments|comments/[^/]+(?:/replies)?)",{drogon::Get,drogon::Post,drogon::Patch,drogon::Delete},[this](const Request &request) {
         auto parts=pathParts(request->path());
         if (parts[0]=="translations" && parts.size()==3) {

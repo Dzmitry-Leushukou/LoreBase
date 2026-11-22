@@ -1,0 +1,574 @@
+import { useEffect, useState } from "react";
+import { Link, useParams, useSearchParams } from "react-router-dom";
+import {
+  ArrowRight,
+  ArrowUpRight,
+  BookOpen,
+  ChevronRight,
+  Clock3,
+  Feather,
+  Globe2,
+  Map,
+  Search as SearchIcon,
+} from "lucide-react";
+import { api, ApiError } from "./api";
+import { useI18n } from "./i18n";
+import { useAuth } from "./App";
+import {
+  Badge,
+  DateText,
+  DiffView,
+  Empty,
+  ErrorMessage,
+  Field,
+  Loading,
+  Markdown,
+  NodeCards,
+  NodePicker,
+  PageHeading,
+  prevent,
+  useAction,
+  useData,
+} from "./ui";
+import type { Article, Batch, Diff, Node, Version } from "./types";
+import { Discussion } from "./discussion";
+export function Home() {
+  const { t } = useI18n(),
+    roots = useData<Batch<Node>>("/nodes");
+  return (
+    <>
+      <section className="home-hero">
+        <div className="hero-copy">
+          <div className="eyebrow">
+            <span className="little-star">✦</span>
+            {t("homeEyebrow")}
+          </div>
+          <h1>{t("homeTitle")}</h1>
+          <p>{t("homeDescription")}</p>
+          <a className="button primary" href="#worlds">
+            {t("browseWorlds")}
+            <ArrowRight size={18} />
+          </a>
+          <Link className="hero-secondary" to="/edit?type=new_root">
+            {t("createUniverse")}
+            <ArrowUpRight size={16} />
+          </Link>
+        </div>
+        <div className="atlas-art" aria-hidden="true">
+          <div className="orbit one" />
+          <div className="orbit two" />
+          <div className="art-star">✦</div>
+          <div className="mountain back" />
+          <div className="mountain middle" />
+          <div className="mountain front" />
+          <div className="art-label">LB · ∞</div>
+        </div>
+      </section>
+      <section id="worlds">
+        <div className="section-heading">
+          <div>
+            <div className="eyebrow">{t("featured")}</div>
+            <h2>{t("worldsHeading")}</h2>
+            <p>{t("worldsDescription")}</p>
+          </div>
+          <Globe2 size={29} />
+        </div>
+        {roots.loading ? (
+          <Loading />
+        ) : (
+          <ErrorMessage error={roots.error} retry={roots.reload} />
+        )}
+        <div className="world-grid">
+          {roots.data?.items.map((world, index) => (
+            <Link
+              key={world.id}
+              className={"world-card world-" + (index % 3)}
+              to={"/wiki/" + world.slug + "/en"}
+            >
+              <div className="world-art" aria-hidden="true">
+                <span className="world-number">
+                  {String(index + 1).padStart(2, "0")}
+                </span>
+                <div className="world-sun" />
+                <div className="world-mountain far" />
+                <div className="world-mountain near" />
+                <BookOpen size={28} />
+              </div>
+              <div className="world-copy">
+                <div className="eyebrow">{t("world")}</div>
+                <h3>{world.title || world.slug}</h3>
+                <span>
+                  {t("exploreWorld")}
+                  <ArrowUpRight size={19} />
+                </span>
+              </div>
+            </Link>
+          ))}
+        </div>
+        {roots.data && !roots.data.items.length && <Empty text="noUniverses" />}
+      </section>
+      <section className="community-banner">
+        <div className="community-icon">
+          <Feather size={34} />
+        </div>
+        <div>
+          <h2>{t("communityTitle")}</h2>
+          <p>{t("communityDescription")}</p>
+        </div>
+        <Link className="button secondary" to="/edit?type=new_root">
+          {t("createUniverse")}
+          <ArrowRight size={17} />
+        </Link>
+      </section>
+    </>
+  );
+}
+export function Wiki() {
+  const { slug = "", lang = "en" } = useParams(),
+    { t } = useI18n(),
+    { session } = useAuth();
+  const node = useData<Node>("/nodes/" + slug + "?lang=" + lang),
+    article = useData<Article>("/nodes/" + slug + "/translations/" + lang),
+    children = useData<Batch<Node>>(
+      "/nodes/" + slug + "/children?lang=" + lang,
+    );
+  const missing =
+    article.error instanceof ApiError &&
+    article.error.code === "translation_not_available";
+  const [tab, setTab] = useState("read");
+  useEffect(() => setTab("read"), [slug, lang]);
+  if (node.loading) return <Loading />;
+  if (node.error)
+    return <ErrorMessage error={node.error} retry={node.reload} />;
+  if (!node.data) return null;
+  const value = node.data,
+    languages = value.available_languages || value.languages || [];
+  return (
+    <div
+      className="wiki-layout"
+      style={
+        value.background_url
+          ? {
+              backgroundImage: `linear-gradient(#f7f8f4e8,#f7f8f4f5),url("${value.background_url}")`,
+              backgroundSize: "cover",
+              backgroundPosition: "center",
+              borderRadius: 10,
+              padding: 18,
+            }
+          : undefined
+      }
+    >
+      <div className="wiki-main">
+        <nav className="breadcrumbs" aria-label={t("breadcrumbs")}>
+          <Link to="/">{t("universes")}</Link>
+          {value.breadcrumbs?.map((crumb) => (
+            <span key={crumb.id}>
+              <ChevronRight size={13} />
+              <Link to={"/wiki/" + crumb.slug + "/" + lang}>
+                {crumb.title || crumb.slug}
+              </Link>
+            </span>
+          ))}
+        </nav>
+        <div className="article-heading">
+          <div className="eyebrow">{t("article")}</div>
+          <div className="title-row">
+            <h1>{article.data?.title || value.title || slug}</h1>
+            <div
+              className="article-languages"
+              aria-label={t("articleLanguage")}
+            >
+              {["en", "ru"].map((language) => (
+                <Link
+                  className={lang === language ? "active" : ""}
+                  key={language}
+                  to={"/wiki/" + slug + "/" + language}
+                >
+                  {t(language)}
+                </Link>
+              ))}
+            </div>
+          </div>
+          {article.data && (
+            <div className="article-meta">
+              <Clock3 size={14} />
+              <DateText value={article.data.created_at} />
+              <span>·</span>
+              <Link to={"/profile/" + article.data.author_id}>
+                {t("author")} {article.data.author_id.slice(0, 8)}
+              </Link>
+            </div>
+          )}
+        </div>
+        <div className="article-toolbar">
+          <div className="tabs">
+            <button
+              className={tab === "read" ? "active" : ""}
+              onClick={() => setTab("read")}
+            >
+              {t("read")}
+            </button>
+            <button
+              className={tab === "discussion" ? "active" : ""}
+              onClick={() => setTab("discussion")}
+            >
+              {t("discussion")}
+            </button>
+            <Link to={"/history/" + slug + "/" + lang}>{t("history")}</Link>
+          </div>
+          <Link
+            className="button secondary compact"
+            to={
+              "/edit?type=" +
+              (article.data ? "text_change" : "new_translation") +
+              "&slug=" +
+              slug +
+              "&lang=" +
+              lang
+            }
+          >
+            <Feather size={15} />
+            {t("edit")}
+          </Link>
+        </div>
+        {article.loading ? (
+          <Loading />
+        ) : missing ? (
+          <div className="missing">
+            <Globe2 size={32} />
+            <h2>{t("missingTranslation")}</h2>
+            <p>{t("availableLanguages")}</p>
+            <div className="row">
+              {languages.map((language) => (
+                <Link
+                  className="button secondary"
+                  key={language}
+                  to={"/wiki/" + slug + "/" + language}
+                >
+                  {t(language)}
+                </Link>
+              ))}
+            </div>
+            <Link
+              className="text-link"
+              to={"/edit?type=new_translation&slug=" + slug + "&lang=" + lang}
+            >
+              {t("newTranslation")}
+              <ArrowRight size={16} />
+            </Link>
+          </div>
+        ) : article.error ? (
+          <ErrorMessage error={article.error} />
+        ) : article.data && tab === "read" ? (
+          <>
+            <div className="article-body">
+              <Markdown text={article.data.markdown} language={lang} />
+            </div>
+            {children.loading ? (
+              <Loading />
+            ) : (
+              <>
+                {children.data && children.data.items.length > 0 && (
+                  <>
+                    <h2>{t("children")}</h2>
+                    <NodeCards nodes={children.data.items} language={lang} />
+                  </>
+                )}
+              </>
+            )}
+          </>
+        ) : (
+          article.data && (
+            <Discussion translation={article.data.translation_id} />
+          )
+        )}
+      </div>
+      <aside className="wiki-aside">
+        <div className="aside-card">
+          <div className="eyebrow">
+            <Map size={16} />
+            {t("contents")}
+          </div>
+          <WikiTree value={value} lang={lang} />
+        </div>
+        <div className="aside-card contribute">
+          <Feather size={21} />
+          <h3>{t("contribute")}</h3>
+          <Link to={"/edit?type=new_article&parent=" + value.id}>
+            {t("newArticle")}
+            <ChevronRight size={15} />
+          </Link>
+          {languages.length < 2 && (
+            <Link
+              to={
+                "/edit?type=new_translation&slug=" +
+                slug +
+                "&lang=" +
+                (languages.includes("en") ? "ru" : "en")
+              }
+            >
+              {t("newTranslation")}
+              <ChevronRight size={15} />
+            </Link>
+          )}
+          <Link to={"/edit?type=move&slug=" + slug}>
+            {t("move")}
+            <ChevronRight size={15} />
+          </Link>
+          <Link to={"/report?type=node_deletion&target=" + value.id}>
+            {t("requestDeletion")}
+            <ChevronRight size={15} />
+          </Link>
+          <Link to={"/report?type=article&target=" + value.id}>
+            {t("reportArticle")}
+            <ChevronRight size={15} />
+          </Link>
+        </div>
+        {session && <div className="aside-note">{t("editorDescription")}</div>}
+      </aside>
+    </div>
+  );
+}
+import { TreeBranch } from "./ui";
+function WikiTree({ value, lang }: { value: Node; lang: string }) {
+  const roots = useData<Batch<Node>>("/nodes?lang=" + lang);
+  return roots.loading ? (
+    <Loading />
+  ) : (
+    <ul className="tree">
+      {roots.data?.items.map((root) => (
+        <TreeBranch
+          key={root.id}
+          node={root}
+          current={value.slug}
+          currentPath={value.path}
+          language={lang}
+        />
+      ))}
+    </ul>
+  );
+}
+export function History() {
+  const { slug = "", lang = "en" } = useParams(),
+    { t } = useI18n();
+  const [items, setItems] = useState<Version[]>([]),
+    [cursor, setCursor] = useState<string | null>(null),
+    [from, setFrom] = useState(""),
+    [to, setTo] = useState(""),
+    [diff, setDiff] = useState<Diff | null>(null);
+  const action = useAction();
+  useEffect(() => {
+    setItems([]);
+    void action.run(async () => {
+      const result = await api<Batch<Version>>(
+        "/nodes/" + slug + "/translations/" + lang + "/history",
+      );
+      setItems(result.items);
+      setCursor(result.next_cursor);
+      setTo(result.items[0]?.id || "");
+      setFrom(result.items[1]?.id || "");
+    });
+  }, [slug, lang]);
+  return (
+    <>
+      <PageHeading title="history" description="historyDescription" />
+      <Link className="back-link" to={"/wiki/" + slug + "/" + lang}>
+        ← {t("read")}
+      </Link>
+      <ErrorMessage error={action.error} />
+      {action.busy && <Loading />}
+      <div className="panel">
+        <div className="history-list">
+          {items.map((version) => (
+            <div className="history-item" key={version.id}>
+              <div className="version-dot" />
+              <div>
+                <h3>{version.title}</h3>
+                <DateText value={version.created_at} />
+                <Link to={"/profile/" + version.author_id}>
+                  {t("author")} {version.author_id.slice(0, 8)}
+                </Link>
+              </div>
+              <div className="version-picks">
+                <label>
+                  <input
+                    type="radio"
+                    name="from"
+                    aria-label={t("older") + " " + version.id.slice(0, 8)}
+                    checked={from === version.id}
+                    onChange={() => setFrom(version.id)}
+                  />
+                  {t("older")}
+                </label>
+                <label>
+                  <input
+                    type="radio"
+                    name="to"
+                    aria-label={t("newer") + " " + version.id.slice(0, 8)}
+                    checked={to === version.id}
+                    onChange={() => setTo(version.id)}
+                  />
+                  {t("newer")}
+                </label>
+              </div>
+            </div>
+          ))}
+        </div>
+        {cursor && (
+          <button
+            onClick={() =>
+              void action.run(async () => {
+                const result = await api<Batch<Version>>(
+                  "/nodes/" +
+                    slug +
+                    "/translations/" +
+                    lang +
+                    "/history?before=" +
+                    cursor,
+                );
+                setItems([...items, ...result.items]);
+                setCursor(result.next_cursor);
+              })
+            }
+          >
+            {t("more")}
+          </button>
+        )}
+        <button
+          className="button primary"
+          disabled={action.busy}
+          onClick={() =>
+            void action.run(async () => {
+              if (!from || !to || from === to)
+                throw new ApiError(400, "selectVersions");
+              setDiff(await api<Diff>("/diff?from=" + from + "&to=" + to));
+            })
+          }
+        >
+          {t("compare")}
+        </button>
+      </div>
+      {diff && <DiffView value={diff} />}
+    </>
+  );
+}
+interface SearchResult {
+  slug: string;
+  title: string;
+  language: string;
+  excerpt: string;
+}
+export function SearchPage() {
+  const { t } = useI18n(),
+    [params, setParams] = useSearchParams();
+  const [q, setQ] = useState(params.get("q") || ""),
+    [language, setLanguage] = useState(params.get("lang") || "en"),
+    [branch, setBranch] = useState(params.get("branch") || "");
+  const offset = Number(params.get("offset") || 0);
+  const results = useData<Batch<SearchResult>>("/search?" + params.toString());
+  useEffect(() => {
+    setQ(params.get("q") || "");
+    setLanguage(params.get("lang") || "en");
+    setBranch(params.get("branch") || "");
+  }, [params]);
+  return (
+    <>
+      <PageHeading title="searchHeading" description="searchDescription" />
+      <form
+        className="panel search-form"
+        onSubmit={prevent(() =>
+          setParams({ q, lang: language, ...(branch ? { branch } : {}) }),
+        )}
+      >
+        <Field label="query">
+          <div className="input-with-icon">
+            <SearchIcon size={18} />
+            <input
+              value={q}
+              onChange={(e) => setQ(e.target.value)}
+              placeholder={t("searchPlaceholder")}
+            />
+          </div>
+        </Field>
+        <Field label="branch">
+          <NodePicker
+            value={branch}
+            onChange={setBranch}
+            bySlug
+            allowRoot
+            rootLabel="allBranches"
+          />
+        </Field>
+        <Field label="articleLanguage">
+          <select
+            value={language}
+            onChange={(e) => setLanguage(e.target.value)}
+          >
+            <option value="en">{t("en")}</option>
+            <option value="ru">{t("ru")}</option>
+          </select>
+        </Field>
+        <button className="button primary">{t("search")}</button>
+      </form>
+      {results.loading ? (
+        <Loading />
+      ) : (
+        <ErrorMessage error={results.error} retry={results.reload} />
+      )}
+      <div className="search-results">
+        {results.data?.items.map((item) => (
+          <Link
+            key={item.slug + item.language}
+            to={"/wiki/" + item.slug + "/" + item.language}
+          >
+            <div className="eyebrow">
+              {t("article")} · {t(item.language)}
+            </div>
+            <h2>
+              {item.title}
+              <ArrowUpRight size={20} />
+            </h2>
+            <p>
+              {item.excerpt
+                .split(/(«HL».*?«\/HL»)/g)
+                .map((part, index) =>
+                  part.startsWith("«HL»") ? (
+                    <mark key={index}>{part.slice(4, -5)}</mark>
+                  ) : (
+                    part
+                  ),
+                )}
+            </p>
+          </Link>
+        ))}
+      </div>
+      {results.data && !results.data.items.length && <Empty text="noResults" />}
+      <div className="row">
+        {offset > 0 && (
+          <button
+            onClick={() =>
+              setParams({
+                ...Object.fromEntries(params),
+                offset: String(Math.max(0, offset - 20)),
+              })
+            }
+          >
+            {t("searchBack")}
+          </button>
+        )}
+        {results.data?.items.length === 20 && (
+          <button
+            onClick={() =>
+              setParams({
+                ...Object.fromEntries(params),
+                offset: String(offset + 20),
+              })
+            }
+          >
+            {t("searchMore")}
+          </button>
+        )}
+      </div>
+    </>
+  );
+}
