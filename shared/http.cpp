@@ -19,7 +19,8 @@ void startService(const Config &config, const Database &db) {
             reply(jsonResponse(result, 503));
         }
     }, {drogon::Get});
-    drogon::app().setUploadPath("/tmp/lore-uploads").setThreadNum(4).setClientMaxBodySize(2 * 1024 * 1024).addListener("0.0.0.0", config.port);
+    auto limit=static_cast<size_t>(envInt(config.service=="gateway" ? "GATEWAY_MAX_BODY_BYTES" : "SERVICE_MAX_BODY_BYTES",2097152));
+    drogon::app().setUploadPath("/tmp/lore-uploads").setThreadNum(4).setClientMaxBodySize(limit).setClientMaxMemoryBodySize(limit).addListener("0.0.0.0", config.port);
     log("info", "service_started");
     drogon::app().run();
 }

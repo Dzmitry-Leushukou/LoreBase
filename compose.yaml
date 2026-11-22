@@ -111,6 +111,16 @@ services:
     networks: [internal, edge]
     environment:
       SERVICE_NAME: gateway
+      RATE_LIMIT_PREFIX: ${RATE_LIMIT_PREFIX}
+      RATE_LIMIT_REQUESTS: ${RATE_LIMIT_REQUESTS}
+      RATE_LIMIT_WINDOW_SECONDS: ${RATE_LIMIT_WINDOW_SECONDS}
+      GATEWAY_MAX_BODY_BYTES: ${GATEWAY_MAX_BODY_BYTES}
+      CORS_ORIGINS: ${CORS_ORIGINS}
+      USER_SERVICE_URL: ${USER_SERVICE_URL}
+      ARTICLE_SERVICE_URL: ${ARTICLE_SERVICE_URL}
+      COMMENT_SERVICE_URL: ${COMMENT_SERVICE_URL}
+      REPORT_SERVICE_URL: ${REPORT_SERVICE_URL}
+      NOTIFICATION_SERVICE_URL: ${NOTIFICATION_SERVICE_URL}
       JWT_SECRET: ${JWT_SECRET}
       JWT_ISSUER: ${JWT_ISSUER}
       JWT_AUDIENCE: ${JWT_AUDIENCE}
@@ -127,6 +137,7 @@ services:
       STORAGE_SECRET: ${GATEWAY_STORAGE_SECRET}
       STORAGE_ENDPOINT: http://minio:9000
       STORAGE_PUBLIC_ENDPOINT: http://localhost:${MINIO_PORT}
+      SERVICE_MAX_BODY_BYTES: ${SERVICE_MAX_BODY_BYTES}
       PORT: '8080'
   user-service:
     <<: *backend
@@ -152,6 +163,7 @@ services:
       STORAGE_SECRET: ${USER_SERVICE_STORAGE_SECRET}
       STORAGE_ENDPOINT: http://minio:9000
       STORAGE_PUBLIC_ENDPOINT: http://localhost:${MINIO_PORT}
+      SERVICE_MAX_BODY_BYTES: ${SERVICE_MAX_BODY_BYTES}
       PORT: '8080'
   article-service:
     <<: *backend
@@ -170,6 +182,7 @@ services:
       STORAGE_SECRET: ${ARTICLE_SERVICE_STORAGE_SECRET}
       STORAGE_ENDPOINT: http://minio:9000
       STORAGE_PUBLIC_ENDPOINT: http://localhost:${MINIO_PORT}
+      SERVICE_MAX_BODY_BYTES: ${SERVICE_MAX_BODY_BYTES}
       PORT: '8080'
   comment-service:
     <<: *backend
@@ -188,6 +201,7 @@ services:
       STORAGE_SECRET: ${COMMENT_SERVICE_STORAGE_SECRET}
       STORAGE_ENDPOINT: http://minio:9000
       STORAGE_PUBLIC_ENDPOINT: http://localhost:${MINIO_PORT}
+      SERVICE_MAX_BODY_BYTES: ${SERVICE_MAX_BODY_BYTES}
       PORT: '8080'
   report-service:
     <<: *backend
@@ -206,6 +220,7 @@ services:
       STORAGE_SECRET: ${REPORT_SERVICE_STORAGE_SECRET}
       STORAGE_ENDPOINT: http://minio:9000
       STORAGE_PUBLIC_ENDPOINT: http://localhost:${MINIO_PORT}
+      SERVICE_MAX_BODY_BYTES: ${SERVICE_MAX_BODY_BYTES}
       PORT: '8080'
   notification-service:
     <<: *backend
@@ -224,6 +239,7 @@ services:
       STORAGE_SECRET: ${NOTIFICATION_SERVICE_STORAGE_SECRET}
       STORAGE_ENDPOINT: http://minio:9000
       STORAGE_PUBLIC_ENDPOINT: http://localhost:${MINIO_PORT}
+      SERVICE_MAX_BODY_BYTES: ${SERVICE_MAX_BODY_BYTES}
       PORT: '8080'
 networks:
   internal:

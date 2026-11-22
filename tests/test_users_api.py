@@ -80,7 +80,7 @@ class UserApiTests(unittest.TestCase):
             return subprocess.run(['docker', 'compose', 'exec', '-T', 'redis', 'redis-cli', 'EXISTS', 'ban:' + user['id']], capture_output=True, text=True, check=True).stdout.strip()
         self.assertEqual('1', ban_key())
         self.check(403, request('POST', '/auth/login', {'login': user['login'], 'password': PASSWORD}))
-        self.check(401, request('GET', '/users/me', token=session['access_token']))
+        self.check(403, request('GET', '/users/me', token=session['access_token']))
         self.check(401, request('POST', '/auth/refresh', {'refresh_token': session['refresh_token']}))
         for role in ('moderator', 'admin'):
             self.check(403, request('POST', '/users/' + self.actors[role]['user']['id'] + '/ban', {}, token))

@@ -3,7 +3,7 @@ docker compose up -d --build --wait
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 $gatewayPort = ((Get-Content .env | Where-Object { $_ -match '^GATEWAY_PORT=' }) -replace '^GATEWAY_PORT=', '').Trim()
 foreach ($service in @("user-service", "article-service", "comment-service", "report-service", "notification-service")) {
-    $health = Invoke-RestMethod "http://localhost:$gatewayPort/services/$service/health"
+    $health = Invoke-RestMethod "http://127.0.0.1:$gatewayPort/services/$service/health"
     if ($health.status -ne "ok") { throw "Unhealthy service: $service" }
 }
 docker compose exec -T gateway /app/bin/event_tests

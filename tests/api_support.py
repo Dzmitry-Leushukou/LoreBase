@@ -6,7 +6,7 @@ import uuid
 from pathlib import Path
 
 CONFIG = dict(line.split("=", 1) for line in (Path(__file__).resolve().parents[1] / ".env").read_text().splitlines() if line and not line.startswith("#"))
-BASE_URL = os.environ.get("LORE_TEST_URL", "http://localhost:" + CONFIG["GATEWAY_PORT"])
+BASE_URL = os.environ.get("LORE_TEST_URL", "http://127.0.0.1:" + CONFIG["GATEWAY_PORT"])
 PASSWORD = "LoreTestPassword_2026"
 
 def request(method, path, body=None, token=None, headers=None):
