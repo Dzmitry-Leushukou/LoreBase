@@ -12,8 +12,14 @@ int integer(const Request &request,const std::string &name,int fallback,int maxi
     return number;
 }
 }
-Service::Service(Store store,Database db,EventBus &events) : store_(std::move(store)),proposals_(std::move(db),events) {}
+Service::Service(Store store,Database db,EventBus &events) : store_(std::move(store)),proposals_(std::move(db),events) {
+    events.subscribe("article.node-deletions","report.node_deletion.accepted",[this,&events](const Transaction &tx,const Event &event) { store_.deleteRequested(tx,event,events); });
+}
 void Service::install() {
+    apiRoute("/internal/(?:nodes|translations)/[^/]+",{drogon::Get},[this](const Request &request) {
+        auto parts=pathParts(request->path());
+        return jsonResponse(parts[1]=="nodes" ? store_.internalNode(parts[2]) : store_.internalTranslation(parts[2]));
+    });
     apiRoute("/(?:nodes(?:/.*)?|search|diff)",{drogon::Get},[this](const Request &request) { return read(request); });
     apiRoute("/(?:proposals(?:/.*)?|moderation/proposals/.*)",{drogon::Get,drogon::Post},[this](const Request &request) {
         auto actor=identity(request);

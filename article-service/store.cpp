@@ -14,6 +14,31 @@ Json::Value version(const drogon::orm::Row &row) {
 }
 }
 Store::Store(Database db) : db_(std::move(db)) {}
+Json::Value Store::internalNode(const std::string &id) const {
+    requireUuid(id);
+    auto rows=db_->execSqlSync("SELECT n.id,n.slug,EXISTS(SELECT 1 FROM nodes c WHERE c.path <@ n.path AND c.id<>n.id AND c.deleted_at IS NULL) AS has_children FROM nodes n WHERE n.id=$1::uuid AND n.deleted_at IS NULL",id);
+    ensure(!rows.empty(),404,"node_not_found");
+    Json::Value result; result["id"]=id; result["slug"]=rows[0]["slug"].as<std::string>(); result["has_children"]=rows[0]["has_children"].as<bool>(); return result;
+}
+Json::Value Store::internalTranslation(const std::string &id) const {
+    requireUuid(id);
+    auto rows=db_->execSqlSync("SELECT t.id,n.id AS node_id,n.slug,l.code AS language,v.title FROM translations t JOIN nodes n ON n.id=t.node_id JOIN languages l ON l.id=t.language_id JOIN versions v ON v.id=t.current_version_id WHERE t.id=$1::uuid AND n.deleted_at IS NULL",id);
+    ensure(!rows.empty(),404,"translation_not_found");
+    Json::Value result; for (auto key : {"id","node_id","slug","language","title"}) result[key]=rows[0][key].as<std::string>(); return result;
+}
+void Store::deleteRequested(const Transaction &tx,const Event &event,EventBus &events) const {
+    requireUuid(event.target);
+    tx->execSqlSync("SELECT pg_advisory_xact_lock(418026)");
+    auto rows=tx->execSqlSync("SELECT n.slug,EXISTS(SELECT 1 FROM nodes c WHERE c.path <@ n.path AND c.id<>n.id AND c.deleted_at IS NULL) AS has_children FROM nodes n WHERE n.id=$1::uuid AND n.deleted_at IS NULL FOR UPDATE",event.target);
+    if (rows.empty()) return;
+    auto data=event.data; data["node_slug"]=rows[0]["slug"].as<std::string>();
+    if (rows[0]["has_children"].as<bool>()) {
+        data["reason"]="node_has_children";
+        events.enqueue(tx,Event::create("node.deletion.rejected",event.actor,event.target,data)); return;
+    }
+    tx->execSqlSync("SELECT soft_delete_node($1::uuid)",event.target);
+    events.enqueue(tx,Event::create("node.deleted",event.actor,event.target,data));
+}
 Json::Value Store::summary(const drogon::orm::Row &row,const std::string &language) const {
     Json::Value result;
     result["id"]=row["id"].as<std::string>(); result["slug"]=row["slug"].as<std::string>();

@@ -69,6 +69,7 @@ void migrate(const Database &db, const std::string &directory) {
         tx->execSqlSync("SELECT pg_advisory_xact_lock(418024)");
         tx->execSqlSync("CREATE TABLE IF NOT EXISTS schema_migrations (name TEXT PRIMARY KEY, applied_at TIMESTAMPTZ NOT NULL DEFAULT now())");
         tx->execSqlSync("CREATE TABLE IF NOT EXISTS event_receipts (event_id UUID PRIMARY KEY, received_at TIMESTAMPTZ NOT NULL DEFAULT now())");
+        tx->execSqlSync("CREATE TABLE IF NOT EXISTS event_outbox (event_id UUID PRIMARY KEY,type TEXT NOT NULL,occurred_at TIMESTAMPTZ NOT NULL,actor TEXT NOT NULL,target TEXT NOT NULL,data JSONB NOT NULL)");
         for (const auto &path : paths) {
             auto name = path.filename().string();
             if (!tx->execSqlSync("SELECT name FROM schema_migrations WHERE name=$1", name).empty()) continue;

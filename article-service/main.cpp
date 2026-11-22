@@ -9,6 +9,7 @@ int main() {
         lore::articles::Service articles{lore::articles::Store(db),db,events};
         articles.install();
         lore::startService(config, db);
+        events.stop();
         return 0;
     } catch (const std::exception &error) {
         lore::log("fatal", "startup_failed", error.what());

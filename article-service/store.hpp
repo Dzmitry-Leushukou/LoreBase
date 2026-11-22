@@ -5,6 +5,9 @@ namespace lore::articles {
 class Store {
   public:
     explicit Store(Database db);
+    Json::Value internalNode(const std::string &id) const;
+    Json::Value internalTranslation(const std::string &id) const;
+    void deleteRequested(const Transaction &tx,const Event &event,EventBus &events) const;
     Json::Value node(const std::string &slug,const std::string &language) const;
     Json::Value children(const std::string &slug,const std::string &language) const;
     Json::Value translation(const std::string &slug,const std::string &language) const;

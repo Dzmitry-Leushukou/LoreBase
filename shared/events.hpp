@@ -22,10 +22,12 @@ struct Event {
 class EventBus {
   public:
     using Handler = std::function<void(const Transaction &, const Event &)>;
+    using AfterCommit = std::function<void(const Event &)>;
     EventBus(Config config, Database db);
     ~EventBus();
     void publish(const Event &event);
-    void subscribe(const std::string &queue, const std::string &pattern, Handler handler);
+    void enqueue(const Transaction &tx,const Event &event);
+    void subscribe(const std::string &queue, const std::string &pattern, Handler handler,AfterCommit afterCommit={});
     void stop();
   private:
     amqp_connection_state_t connect();

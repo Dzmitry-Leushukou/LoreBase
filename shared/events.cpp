@@ -3,6 +3,7 @@
 #include <amqp_tcp_socket.h>
 #include <chrono>
 #include <stdexcept>
+#include "shared/api.hpp"
 namespace lore {
 namespace {
 void check(amqp_rpc_reply_t reply) {
@@ -37,6 +38,23 @@ EventBus::EventBus(Config config, Database db) : config_(std::move(config)), db_
     publisher_ = connect();
     amqp_confirm_select(publisher_, 1);
     check(amqp_get_rpc_reply(publisher_));
+    workers_.emplace_back([this] {
+        while (running_) {
+            bool sent=false;
+            try {
+                transact(db_,[&](const Transaction &tx) {
+                    auto rows=tx->execSqlSync("SELECT event_id,type,occurred_at,actor,target,data::text AS data FROM event_outbox ORDER BY occurred_at,event_id FOR UPDATE SKIP LOCKED LIMIT 1");
+                    if (rows.empty()) return;
+                    auto row=rows[0];
+                    Event event{row["event_id"].as<std::string>(),row["type"].as<std::string>(),row["occurred_at"].as<std::string>(),row["actor"].as<std::string>(),row["target"].as<std::string>(),parseJson(row["data"].as<std::string>())};
+                    publish(event);
+                    tx->execSqlSync("DELETE FROM event_outbox WHERE event_id=$1::uuid",event.id);
+                    sent=true;
+                });
+            } catch (const std::exception &error) { log("error","outbox_delivery_failed",error.what()); }
+            if (!sent) for (int tick=0;tick<5 && running_;++tick) std::this_thread::sleep_for(std::chrono::milliseconds(100));
+        }
+    });
 }
 amqp_connection_state_t EventBus::connect() {
     auto connection = amqp_new_connection();
@@ -81,7 +99,10 @@ void EventBus::publish(const Event &event) {
         if (frame.frame_type == AMQP_FRAME_METHOD && frame.payload.method.id == AMQP_BASIC_NACK_METHOD) throw std::runtime_error("publish_rejected");
     }
 }
-void EventBus::subscribe(const std::string &queue, const std::string &pattern, Handler handler) {
+void EventBus::enqueue(const Transaction &tx,const Event &event) {
+    tx->execSqlSync("INSERT INTO event_outbox(event_id,type,occurred_at,actor,target,data) VALUES($1::uuid,$2,$3::timestamptz,$4,$5,$6::jsonb) ON CONFLICT DO NOTHING",event.id,event.type,event.time,event.actor,event.target,encode(event.data));
+}
+void EventBus::subscribe(const std::string &queue, const std::string &pattern, Handler handler,AfterCommit afterCommit) {
     auto connection = connect();
     amqp_queue_declare(connection, 1, amqp_cstring_bytes(queue.c_str()), 0, 1, 0, 0, amqp_empty_table);
     check(amqp_get_rpc_reply(connection));
@@ -91,7 +112,7 @@ void EventBus::subscribe(const std::string &queue, const std::string &pattern, H
     check(amqp_get_rpc_reply(connection));
     amqp_basic_consume(connection, 1, amqp_cstring_bytes(queue.c_str()), amqp_empty_bytes, 0, 0, 0, amqp_empty_table);
     check(amqp_get_rpc_reply(connection));
-    workers_.emplace_back([this, connection, handler = std::move(handler)] {
+    workers_.emplace_back([this, connection, handler = std::move(handler),afterCommit=std::move(afterCommit)] {
         while (running_) {
             amqp_maybe_release_buffers(connection);
             amqp_envelope_t envelope;
@@ -105,6 +126,7 @@ void EventBus::subscribe(const std::string &queue, const std::string &pattern, H
                     auto inserted = tx->execSqlSync("INSERT INTO event_receipts(event_id) VALUES($1::uuid) ON CONFLICT DO NOTHING RETURNING event_id", event.id);
                     if (!inserted.empty()) handler(tx, event);
                 });
+                if (afterCommit) afterCommit(event);
                 amqp_basic_ack(connection, 1, envelope.delivery_tag, 0);
             } catch (const std::exception &error) {
                 log("error", "event_write_failed", error.what());

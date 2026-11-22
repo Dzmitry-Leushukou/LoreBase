@@ -17,7 +17,8 @@ def api(method, path, body=None, token=None):
     request = urllib.request.Request(BASE_URL + path, data=data, headers=headers, method=method)
     try:
         with urllib.request.urlopen(request, timeout=30) as response:
-            return response.status, json.load(response)
+            raw = response.read()
+            return response.status, json.loads(raw) if raw else None
     except urllib.error.HTTPError as error:
         data = error.read()
         status = error.code
@@ -113,6 +114,37 @@ def seed_pending(users):
     return proposal['id']
 
 
+def seed_discussion(users, pending_reports):
+    token = users['user']['access_token']
+    reviewer = users['moderator']['access_token']
+    article = checked('GET', '/nodes/geralt-of-rivia/translations/en')
+    path = '/translations/' + article['translation_id'] + '/comments'
+    top = checked('GET', path + '?limit=100')['items']
+    parent = next((item for item in top if item.get('text') == 'Which Geralt story would you recommend to a new reader?'), None)
+    if not parent:
+        parent = checked('POST', path, {'text': 'Which Geralt story would you recommend to a new reader?'}, token, 201)
+    for text, account in [('The Last Wish is a wonderful place to start.', 'moderator'), ('Agreed. It introduces the world one story at a time.', 'user')]:
+        replies = checked('GET', '/comments/' + parent['id'] + '/replies?limit=100')['items']
+        child = next((item for item in replies if item.get('text') == text), None)
+        if not child:
+            child = checked('POST', path, {'text': text, 'parent_id': parent['id']}, users[account]['access_token'], 201)
+        parent = child
+    for index in range(6):
+        text = 'Field note ' + str(index + 1) + ': the books add more context to the games.'
+        if not any(item.get('text') == text for item in top):
+            checked('POST', path, {'text': text}, token, 201)
+    reports = checked('GET', '/reports/me?limit=100', token=token)['items']
+    reason = 'Please verify the chronology against the short stories.'
+    report = next((item for item in reports if item['reason'] == reason), None)
+    if not report:
+        report = checked('POST', '/reports', {'type': 'article', 'target_id': article['node_id'], 'reason': reason}, token, 201)
+        if not pending_reports:
+            leased = checked('POST', '/moderation/reports/next', {}, reviewer)
+            if leased['id'] != report['id']:
+                raise RuntimeError('Unexpected report ahead of demo seed')
+            checked('POST', '/moderation/reports/' + report['id'] + '/resolve', {'accepted': False, 'reason': 'The chronology has been verified.'}, reviewer)
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument('--users-only', action='store_true')
@@ -120,6 +152,8 @@ def main():
     options = parser.parse_args()
     users = ensure_users()
     count = 0 if options.users_only else seed_articles(users)
+    if not options.users_only:
+        seed_discussion(users, not options.published_only)
     pending = None if options.users_only or options.published_only else seed_pending(users)
     print(json.dumps({'pending_proposal': pending, 'users': {role: session['user']['login'] for role, session in users.items()}, 'created_translations': count}, ensure_ascii=False))
 

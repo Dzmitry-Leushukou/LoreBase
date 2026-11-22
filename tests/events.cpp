@@ -40,10 +40,20 @@ int main() {
         std::this_thread::sleep_for(std::chrono::milliseconds(500));
         require(attempts.load() == successfulAttempts, "duplicate_handler_called");
         require(db->execSqlSync("SELECT * FROM event_test_writes WHERE event_id=$1::uuid", event.id).size() == 1, "duplicate_database_write");
+        auto queued=Event::create(prefix+".queued","tester","committed_outbox");
+        transact(db,[&](const Transaction &tx) { bus.enqueue(tx,queued); });
+        eventually([&] { return !db->execSqlSync("SELECT event_id FROM event_test_writes WHERE event_id=$1::uuid",queued.id).empty(); });
+        auto rolledBack=Event::create(prefix+".rolled_back","tester","discarded");
+        try { transact(db,[&](const Transaction &tx) { bus.enqueue(tx,rolledBack); throw std::runtime_error("rollback_outbox"); }); } catch (const std::runtime_error &) {}
+        std::this_thread::sleep_for(std::chrono::milliseconds(600));
+        require(db->execSqlSync("SELECT event_id FROM event_test_writes WHERE event_id=$1::uuid",rolledBack.id).empty(),"rolled_back_outbox_delivered");
+        require(db->execSqlSync("SELECT event_id FROM event_outbox WHERE event_id=$1::uuid",rolledBack.id).empty(),"rolled_back_outbox_persisted");
         bus.stop();
         db->execSqlSync("DELETE FROM event_test_writes WHERE event_id=$1::uuid", event.id);
         db->execSqlSync("DELETE FROM event_receipts WHERE event_id=$1::uuid", event.id);
-        std::cout << "PASS publish_receive duplicate_id rollback_before_ack\n";
+        db->execSqlSync("DELETE FROM event_test_writes WHERE event_id=$1::uuid",queued.id);
+        db->execSqlSync("DELETE FROM event_receipts WHERE event_id=$1::uuid",queued.id);
+        std::cout << "PASS publish_receive duplicate_id rollback_before_ack transactional_outbox\n";
         return 0;
     } catch (const std::exception &error) {
         std::cerr << error.what() << '\n';

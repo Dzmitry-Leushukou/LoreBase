@@ -196,6 +196,7 @@ services:
     <<: *backend
     environment:
       SERVICE_NAME: comment-service
+      ARTICLE_SERVICE_URL: ${ARTICLE_SERVICE_URL}
       STORAGE_REGION: ${STORAGE_REGION}
       DATABASE_URL: host=postgres port=5432 dbname=comment_service user=comment_service password=${COMMENT_SERVICE_DB_PASSWORD}
       REDIS_HOST: redis
@@ -215,6 +216,9 @@ services:
     <<: *backend
     environment:
       SERVICE_NAME: report-service
+      ARTICLE_SERVICE_URL: ${ARTICLE_SERVICE_URL}
+      COMMENT_SERVICE_URL: ${COMMENT_SERVICE_URL}
+      MODERATION_LEASE_SECONDS: ${MODERATION_LEASE_SECONDS}
       STORAGE_REGION: ${STORAGE_REGION}
       DATABASE_URL: host=postgres port=5432 dbname=report_service user=report_service password=${REPORT_SERVICE_DB_PASSWORD}
       REDIS_HOST: redis
