@@ -49,6 +49,14 @@ def ensure_users():
             checked('PUT', '/users/' + session['user']['id'] + '/role', {'role': role}, owner['access_token'])
             session = sign_in(name, CONFIG['DEMO_PASSWORD'])
         users[role] = session
+    status, banned = api('POST', '/auth/register', {'login': 'demo_banned', 'password': CONFIG['DEMO_PASSWORD']})
+    if status not in (201, 409):
+        raise RuntimeError('Cannot prepare banned demo account')
+    status, session = api('POST', '/auth/login', {'login': 'demo_banned', 'password': CONFIG['DEMO_PASSWORD']})
+    if status == 200:
+        checked('POST', '/users/' + session['user']['id'] + '/ban', {}, owner['access_token'])
+    elif status != 403 or session.get('error') != 'user_banned':
+        raise RuntimeError('Cannot sign in banned demo account')
     return users
 
 
@@ -134,7 +142,7 @@ def seed_discussion(users, pending_reports):
         if not any(item.get('text') == text for item in top):
             checked('POST', path, {'text': text}, token, 201)
     reports = checked('GET', '/reports/me?limit=100', token=token)['items']
-    reason = 'Please verify the chronology against the short stories.'
+    reason = 'Please review this source citation.' if pending_reports else 'Please verify the chronology against the short stories.'
     report = next((item for item in reports if item['reason'] == reason), None)
     if not report:
         report = checked('POST', '/reports', {'type': 'article', 'target_id': article['node_id'], 'reason': reason}, token, 201)
