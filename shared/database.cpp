@@ -7,6 +7,40 @@
 #include <sstream>
 #include <vector>
 namespace lore {
+namespace {
+std::vector<std::string> statements(const std::string &sql) {
+    std::vector<std::string> output;
+    std::string current, dollar;
+    char quote = 0;
+    for (size_t index=0; index<sql.size(); ++index) {
+        auto ch=sql[index];
+        if (!dollar.empty()) {
+            if (sql.compare(index,dollar.size(),dollar)==0) {
+                current+=dollar; index+=dollar.size()-1; dollar.clear();
+            } else current+=ch;
+        } else if (quote) {
+            current+=ch;
+            if (ch==quote) {
+                if (index+1<sql.size() && sql[index+1]==quote) current+=sql[++index];
+                else quote=0;
+            }
+        } else if (ch=='\'' || ch=='"') { quote=ch; current+=ch; }
+        else if (ch=='$') {
+            auto end=sql.find('$',index+1);
+            auto tag=end==std::string::npos ? std::string() : sql.substr(index+1,end-index-1);
+            if (end!=std::string::npos && tag.find_first_not_of("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_")==std::string::npos) {
+                dollar=sql.substr(index,end-index+1); current+=dollar; index=end;
+            } else current+=ch;
+        } else if (ch==';') {
+            if (current.find_first_not_of(" \r\n\t")!=std::string::npos) output.push_back(current);
+            current.clear();
+        } else current+=ch;
+    }
+    if (quote || !dollar.empty()) throw std::runtime_error("unterminated_migration_literal");
+    if (current.find_first_not_of(" \r\n\t")!=std::string::npos) output.push_back(current);
+    return output;
+}
+}
 Database connectDatabase(const std::string &connection) {
     auto db = drogon::orm::DbClient::newPgClient(connection, 4);
     db->execSqlSync("SELECT 1");
@@ -41,7 +75,7 @@ void migrate(const Database &db, const std::string &directory) {
             std::ifstream file(path);
             std::ostringstream sql;
             sql << file.rdbuf();
-            tx->execSqlSync(sql.str());
+            for (const auto &statement : statements(sql.str())) tx->execSqlSync(statement);
             tx->execSqlSync("INSERT INTO schema_migrations(name) VALUES($1)", name);
             log("info", "migration_applied", name);
         }

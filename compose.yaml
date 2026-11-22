@@ -111,8 +111,13 @@ services:
     networks: [internal, edge]
     environment:
       SERVICE_NAME: gateway
+      JWT_SECRET: ${JWT_SECRET}
+      JWT_ISSUER: ${JWT_ISSUER}
+      JWT_AUDIENCE: ${JWT_AUDIENCE}
+      STORAGE_REGION: ${STORAGE_REGION}
       DATABASE_URL: host=postgres port=5432 dbname=gateway user=gateway password=${GATEWAY_DB_PASSWORD}
       REDIS_HOST: redis
+      REDIS_PORT: ${REDIS_PORT}
       RABBITMQ_HOST: rabbitmq
       RABBITMQ_USER: ${RABBITMQ_USER}
       RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD}
@@ -127,8 +132,17 @@ services:
     <<: *backend
     environment:
       SERVICE_NAME: user-service
+      JWT_SECRET: ${JWT_SECRET}
+      JWT_ISSUER: ${JWT_ISSUER}
+      JWT_AUDIENCE: ${JWT_AUDIENCE}
+      STORAGE_REGION: ${STORAGE_REGION}
+      SUPERADMIN_LOGIN: ${SUPERADMIN_LOGIN}
+      SUPERADMIN_PASSWORD: ${SUPERADMIN_PASSWORD}
+      AUDIT_RETENTION_DAYS: ${AUDIT_RETENTION_DAYS}
+      AVATAR_MAX_BYTES: ${AVATAR_MAX_BYTES}
       DATABASE_URL: host=postgres port=5432 dbname=user_service user=user_service password=${USER_SERVICE_DB_PASSWORD}
       REDIS_HOST: redis
+      REDIS_PORT: ${REDIS_PORT}
       RABBITMQ_HOST: rabbitmq
       RABBITMQ_USER: ${RABBITMQ_USER}
       RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD}
@@ -143,8 +157,10 @@ services:
     <<: *backend
     environment:
       SERVICE_NAME: article-service
+      STORAGE_REGION: ${STORAGE_REGION}
       DATABASE_URL: host=postgres port=5432 dbname=article_service user=article_service password=${ARTICLE_SERVICE_DB_PASSWORD}
       REDIS_HOST: redis
+      REDIS_PORT: ${REDIS_PORT}
       RABBITMQ_HOST: rabbitmq
       RABBITMQ_USER: ${RABBITMQ_USER}
       RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD}
@@ -159,8 +175,10 @@ services:
     <<: *backend
     environment:
       SERVICE_NAME: comment-service
+      STORAGE_REGION: ${STORAGE_REGION}
       DATABASE_URL: host=postgres port=5432 dbname=comment_service user=comment_service password=${COMMENT_SERVICE_DB_PASSWORD}
       REDIS_HOST: redis
+      REDIS_PORT: ${REDIS_PORT}
       RABBITMQ_HOST: rabbitmq
       RABBITMQ_USER: ${RABBITMQ_USER}
       RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD}
@@ -175,8 +193,10 @@ services:
     <<: *backend
     environment:
       SERVICE_NAME: report-service
+      STORAGE_REGION: ${STORAGE_REGION}
       DATABASE_URL: host=postgres port=5432 dbname=report_service user=report_service password=${REPORT_SERVICE_DB_PASSWORD}
       REDIS_HOST: redis
+      REDIS_PORT: ${REDIS_PORT}
       RABBITMQ_HOST: rabbitmq
       RABBITMQ_USER: ${RABBITMQ_USER}
       RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD}
@@ -191,8 +211,10 @@ services:
     <<: *backend
     environment:
       SERVICE_NAME: notification-service
+      STORAGE_REGION: ${STORAGE_REGION}
       DATABASE_URL: host=postgres port=5432 dbname=notification_service user=notification_service password=${NOTIFICATION_SERVICE_DB_PASSWORD}
       REDIS_HOST: redis
+      REDIS_PORT: ${REDIS_PORT}
       RABBITMQ_HOST: rabbitmq
       RABBITMQ_USER: ${RABBITMQ_USER}
       RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD}

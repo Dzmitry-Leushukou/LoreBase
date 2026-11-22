@@ -19,7 +19,7 @@ COPY --from=golang:1.25-bookworm /etc/ssl/certs/ca-certificates.crt /etc/ssl/cer
 RUN mkdir -p /usr/lib/ssl && ln -sf /etc/ssl/certs/ca-certificates.crt /usr/lib/ssl/cert.pem && sed -i -e s,http://deb.debian.org/debian-security,https://security.debian.org/debian-security,g -e s,http://deb.debian.org/debian,https://mirrors.kernel.org/debian,g /etc/apt/sources.list.d/debian.sources && apt-get update && apt-get install -y --no-install-recommends libjsoncpp26 libssl3t64 libuuid1 zlib1g libpq5 libhiredis1.1.0 librabbitmq4 libargon2-1 curl ca-certificates && rm -rf /var/lib/apt/lists/*
 COPY --from=build /usr/local/lib /usr/local/lib
 RUN ldconfig
-COPY --from=build /build/gateway /build/user-service /build/article-service /build/comment-service /build/report-service /build/notification-service /build/event_tests /app/bin/
+COPY --from=build /build/gateway /build/user-service /build/article-service /build/comment-service /build/report-service /build/notification-service /build/event_tests /build/user_tests /app/bin/
 COPY --from=build /build/CTestTestfile.cmake /app/tests/
 COPY gateway/migrations /app/migrations/gateway
 COPY user-service/migrations /app/migrations/user-service
