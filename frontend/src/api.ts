@@ -17,6 +17,12 @@ export function setSession(value: Session | null) {
   else localStorage.removeItem("lore.session");
   window.dispatchEvent(new Event("lore.session"));
 }
+window.addEventListener("storage", (event) => {
+  if (event.key === "lore.session") {
+    session = readSession();
+    window.dispatchEvent(new Event("lore.session"));
+  }
+});
 export class ApiError extends Error {
   constructor(
     public status: number,
@@ -42,9 +48,15 @@ async function decode(response: Response) {
     );
   return body;
 }
-export async function refresh() {
+export async function refresh(expectedAccess = session?.access_token) {
   if (!refreshFlight) {
-    refreshFlight = (async () => {
+    const rotate = async () => {
+      const stored = readSession();
+      if (stored?.access_token !== expectedAccess) {
+        setSession(stored);
+        if (!stored) throw new ApiError(401, "authentication_required");
+        return;
+      }
       const current = session;
       if (!current) throw new ApiError(401, "authentication_required");
       try {
@@ -66,6 +78,11 @@ export async function refresh() {
           setSession(null);
         throw error;
       }
+    };
+    refreshFlight = (async () => {
+      if (navigator.locks)
+        await navigator.locks.request("lore.refresh", rotate);
+      else await rotate();
     })().finally(() => {
       refreshFlight = null;
     });
@@ -97,6 +114,7 @@ export async function api<T = unknown>(
   retry = true,
 ): Promise<T> {
   if (session && expiring()) await refresh();
+  const requestAccess = session?.access_token;
   const response = await fetch("/api" + path, {
     method,
     headers: {
@@ -106,7 +124,7 @@ export async function api<T = unknown>(
     ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
   });
   if (response.status === 401 && session && retry) {
-    await refresh();
+    await refresh(requestAccess);
     return api<T>(path, method, body, false);
   }
   try {

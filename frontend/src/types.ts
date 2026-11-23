@@ -66,6 +66,8 @@ export interface Proposal {
   lease_until: string | null;
   created_at: string;
   resolution_reason: string | null;
+  background_changed?: boolean;
+  background_image_id?: string | null;
   diff: Line[];
   images: { id: string; url: string; public_url: string; format: string }[];
 }

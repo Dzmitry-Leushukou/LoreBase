@@ -42,6 +42,8 @@ interface Attachment {
   file: File;
   preview: string;
   background: boolean;
+  inline: boolean;
+  uploaded?: boolean;
 }
 const transliteration: Record<string, string> = {
   а: "a",
@@ -143,6 +145,7 @@ export function Editor() {
         file,
         preview: URL.createObjectURL(file),
         background: false,
+        inline: true,
       }));
       setAttachments([...attachments, ...values]);
       setMarkdown(
@@ -163,6 +166,27 @@ export function Editor() {
   }
   function publicImage(id: string, format: string) {
     return `${window.location.protocol}//${window.location.hostname}:${import.meta.env.VITE_STORAGE_PORT || 9000}/article-service/public/images/${id}.${format}`;
+  }
+  function imageMarkdown(item: Attachment) {
+    return (
+      "\n\n![" +
+      item.file.name.replace(/[\[\]]/g, "") +
+      "](" +
+      publicImage(item.id, imageFormat(item.file)) +
+      ")"
+    );
+  }
+  function setInline(item: Attachment, enabled: boolean) {
+    setAttachments((values) =>
+      values.map((value) =>
+        value.id === item.id ? { ...value, inline: enabled } : value,
+      ),
+    );
+    setMarkdown((text) =>
+      enabled
+        ? text + imageMarkdown(item)
+        : text.replace(imageMarkdown(item), ""),
+    );
   }
   async function submit() {
     await action.run(async () => {
@@ -194,11 +218,13 @@ export function Editor() {
           ...(parent ? { parent_id: parent } : {}),
         });
       if (removeBackground) body.background_changed = true;
-      const proposal = await api<Proposal>("/proposals", "POST", body);
-      setCreated(proposal.id);
+      const proposalId =
+        created || (await api<Proposal>("/proposals", "POST", body)).id;
+      setCreated(proposalId);
       for (const item of attachments) {
+        if (item.uploaded) continue;
         const signed = await api<{ url: string }>(
-          "/proposals/" + proposal.id + "/images",
+          "/proposals/" + proposalId + "/images",
           "POST",
           {
             id: item.id,
@@ -208,8 +234,13 @@ export function Editor() {
           },
         );
         await upload(signed.url, item.file);
+        setAttachments((values) =>
+          values.map((value) =>
+            value.id === item.id ? { ...value, uploaded: true } : value,
+          ),
+        );
       }
-      navigate("/proposal/" + proposal.id, { state: { submitted: true } });
+      navigate("/proposal/" + proposalId, { state: { submitted: true } });
     });
   }
   if (
@@ -227,191 +258,210 @@ export function Editor() {
         description="editorDescription"
       />
       <form className="editor-form" onSubmit={prevent(() => void submit())}>
-        <div className="editor-top panel">
-          <Badge value={type} />
-          {type !== "move" && (
-            <div className="two-columns">
-              <Field label="title">
-                <input
-                  value={title}
-                  onChange={(e) => {
-                    setTitle(e.target.value);
-                    if (!slugEdited) setSlug(slugify(e.target.value));
-                  }}
-                  required
-                  maxLength={250}
-                />
-              </Field>
-              <Field label="articleLanguage">
-                <select
-                  value={language}
-                  onChange={(e) => setLanguage(e.target.value)}
-                  disabled={type === "text_change"}
-                >
-                  <option value="en">{t("en")}</option>
-                  <option value="ru">{t("ru")}</option>
-                </select>
-              </Field>
-            </div>
-          )}
-          {["new_root", "new_article"].includes(type) && (
-            <Field label="slug" hint="slugHint">
-              <input
-                value={slug}
-                onChange={(e) => {
-                  setSlugEdited(true);
-                  setSlug(e.target.value);
-                }}
-                pattern="[a-z0-9]+(-[a-z0-9]+)*"
-                required
-                maxLength={120}
-              />
-            </Field>
-          )}
-          {["new_article", "move"].includes(type) && (
-            <Field label="parent">
-              <NodePicker
-                value={parent}
-                onChange={setParent}
-                allowRoot={type === "move"}
-                exclude={node.data?.id}
-              />
-            </Field>
-          )}
-        </div>
-        {type !== "move" && (
-          <>
-            <div className="editor-workspace panel">
-              <div className="tabs">
-                <button
-                  type="button"
-                  className={!preview ? "active" : ""}
-                  onClick={() => setPreview(false)}
-                >
-                  <PenLine size={16} />
-                  {t("write")}
-                </button>
-                <button
-                  type="button"
-                  className={preview ? "active" : ""}
-                  onClick={() => setPreview(true)}
-                >
-                  <Eye size={16} />
-                  {t("preview")}
-                </button>
-                <span>{t("markdown")}</span>
-              </div>
-              {preview ? (
-                <div className="editor-preview">
-                  <Markdown
-                    text={
-                      attachments.reduce(
-                        (value, item) =>
-                          value.replaceAll(
-                            publicImage(item.id, imageFormat(item.file)),
-                            item.preview,
-                          ),
-                        markdown,
-                      ) || t("noPreview")
-                    }
-                    language={language}
-                  />
-                </div>
-              ) : (
-                <textarea
-                  className="markdown-editor"
-                  aria-label={t("markdown")}
-                  value={markdown}
-                  onChange={(e) => setMarkdown(e.target.value)}
-                  required
-                  spellCheck
-                />
-              )}
-            </div>
-            <div className="panel attachment-panel">
-              <div>
-                <h3>{t("images")}</h3>
-                <p>{t("uploadHint")}</p>
-              </div>
-              <label className="button secondary">
-                <ImagePlus size={17} />
-                {t("addImages")}
-                <input
-                  className="file-input"
-                  type="file"
-                  aria-label={t("addImages")}
-                  accept="image/png,image/jpeg,image/webp"
-                  multiple
-                  onChange={(e) => void attach(e.target.files)}
-                />
-              </label>
-              <div className="attachment-grid">
-                {attachments.map((item) => (
-                  <div className="attachment" key={item.id}>
-                    <img src={item.preview} alt={item.file.name} />
-                    <span>{item.file.name}</span>
-                    <label>
-                      <input
-                        type="checkbox"
-                        checked={item.background}
-                        onChange={(e) =>
-                          setAttachments((values) =>
-                            values.map((value) => ({
-                              ...value,
-                              background:
-                                value.id === item.id ? e.target.checked : false,
-                            })),
-                          )
-                        }
-                      />
-                      {t("background")}
-                    </label>
-                    <button
-                      type="button"
-                      aria-label={t("remove")}
-                      onClick={() => {
-                        setAttachments((values) =>
-                          values.filter((value) => value.id !== item.id),
-                        );
-                        setMarkdown((text) =>
-                          text.replace(
-                            new RegExp(
-                              "!\\[[^\\]]*\\]\\(" +
-                                publicImage(
-                                  item.id,
-                                  imageFormat(item.file),
-                                ).replace(/[.*+?^${}()|[\]\\]/g, "\\$&") +
-                                "\\)",
-                              "g",
-                            ),
-                            "",
-                          ),
-                        );
-                        URL.revokeObjectURL(item.preview);
-                      }}
-                    >
-                      <X size={15} />
-                    </button>
-                  </div>
-                ))}
-              </div>
-              {type === "text_change" && (
-                <label>
+        <fieldset className="editor-fields" disabled={!!created || action.busy}>
+          <div className="editor-top panel">
+            <Badge value={type} />
+            {type !== "move" && (
+              <div className="two-columns">
+                <Field label="title">
                   <input
-                    type="checkbox"
-                    checked={removeBackground}
-                    onChange={(e) => setRemoveBackground(e.target.checked)}
+                    value={title}
+                    onChange={(e) => {
+                      setTitle(e.target.value);
+                      if (!slugEdited) setSlug(slugify(e.target.value));
+                    }}
+                    required
+                    maxLength={250}
                   />
-                  {t("removeBackground")}
+                </Field>
+                <Field label="articleLanguage">
+                  <select
+                    value={language}
+                    onChange={(e) => setLanguage(e.target.value)}
+                    disabled={type === "text_change"}
+                  >
+                    <option value="en">{t("en")}</option>
+                    <option value="ru">{t("ru")}</option>
+                  </select>
+                </Field>
+              </div>
+            )}
+            {["new_root", "new_article"].includes(type) && (
+              <Field label="slug" hint="slugHint">
+                <input
+                  value={slug}
+                  onChange={(e) => {
+                    setSlugEdited(true);
+                    setSlug(e.target.value);
+                  }}
+                  pattern="[a-z0-9]+(-[a-z0-9]+)*"
+                  required
+                  maxLength={120}
+                />
+              </Field>
+            )}
+            {["new_article", "move"].includes(type) && (
+              <Field label="parent">
+                <NodePicker
+                  value={parent}
+                  onChange={setParent}
+                  allowRoot={type === "move"}
+                  exclude={node.data?.id}
+                />
+              </Field>
+            )}
+          </div>
+          {type !== "move" && (
+            <>
+              <div className="editor-workspace panel">
+                <div className="tabs">
+                  <button
+                    type="button"
+                    className={!preview ? "active" : ""}
+                    onClick={() => setPreview(false)}
+                  >
+                    <PenLine size={16} />
+                    {t("write")}
+                  </button>
+                  <button
+                    type="button"
+                    className={preview ? "active" : ""}
+                    onClick={() => setPreview(true)}
+                  >
+                    <Eye size={16} />
+                    {t("preview")}
+                  </button>
+                  <span>{t("markdown")}</span>
+                </div>
+                {preview ? (
+                  <div className="editor-preview">
+                    <Markdown
+                      text={
+                        attachments.reduce(
+                          (value, item) =>
+                            value.replaceAll(
+                              publicImage(item.id, imageFormat(item.file)),
+                              item.preview,
+                            ),
+                          markdown,
+                        ) || t("noPreview")
+                      }
+                      language={language}
+                    />
+                  </div>
+                ) : (
+                  <textarea
+                    className="markdown-editor"
+                    aria-label={t("markdown")}
+                    value={markdown}
+                    onChange={(e) => setMarkdown(e.target.value)}
+                    required
+                    spellCheck
+                  />
+                )}
+              </div>
+              <div className="panel attachment-panel">
+                <div>
+                  <h3>{t("images")}</h3>
+                  <p>{t("uploadHint")}</p>
+                </div>
+                <label className="button secondary">
+                  <ImagePlus size={17} />
+                  {t("addImages")}
+                  <input
+                    className="file-input"
+                    type="file"
+                    aria-label={t("addImages")}
+                    accept="image/png,image/jpeg,image/webp"
+                    multiple
+                    onChange={(e) => void attach(e.target.files)}
+                  />
                 </label>
-              )}
-            </div>
-          </>
-        )}
+                <div className="attachment-grid">
+                  {attachments.map((item) => (
+                    <div className="attachment" key={item.id}>
+                      <img src={item.preview} alt={item.file.name} />
+                      <span>{item.file.name}</span>
+                      <label>
+                        <input
+                          type="checkbox"
+                          checked={item.inline}
+                          onChange={(e) => setInline(item, e.target.checked)}
+                        />
+                        {t("inlineImage")}
+                      </label>
+                      <label>
+                        <input
+                          type="checkbox"
+                          checked={item.background}
+                          onChange={(e) =>
+                            setAttachments((values) =>
+                              values.map((value) => ({
+                                ...value,
+                                background:
+                                  value.id === item.id
+                                    ? e.target.checked
+                                    : false,
+                              })),
+                            )
+                          }
+                        />
+                        {t("background")}
+                      </label>
+                      <button
+                        type="button"
+                        aria-label={t("remove")}
+                        onClick={() => {
+                          setAttachments((values) =>
+                            values.filter((value) => value.id !== item.id),
+                          );
+                          setMarkdown((text) =>
+                            text.replace(
+                              new RegExp(
+                                "!\\[[^\\]]*\\]\\(" +
+                                  publicImage(
+                                    item.id,
+                                    imageFormat(item.file),
+                                  ).replace(/[.*+?^${}()|[\]\\]/g, "\\$&") +
+                                  "\\)",
+                                "g",
+                              ),
+                              "",
+                            ),
+                          );
+                          URL.revokeObjectURL(item.preview);
+                        }}
+                      >
+                        <X size={15} />
+                      </button>
+                    </div>
+                  ))}
+                </div>
+                {type === "text_change" && (
+                  <label>
+                    <input
+                      type="checkbox"
+                      checked={removeBackground}
+                      onChange={(e) => setRemoveBackground(e.target.checked)}
+                    />
+                    {t("removeBackground")}
+                  </label>
+                )}
+              </div>
+            </>
+          )}
+        </fieldset>
         <ErrorMessage error={action.error} />
         {created ? (
           <div className="notice">
             <span>{t("editorAfterUploadError")}</span>
+            <button
+              type="button"
+              disabled={action.busy}
+              onClick={() => void submit()}
+            >
+              {t("retryUpload")}
+            </button>
             <Link to={"/proposal/" + created}>{t("proposal")}</Link>
           </div>
         ) : (
@@ -450,6 +500,15 @@ export function ProposalContent({ value }: { value: Proposal }) {
       {value.resolution_reason && (
         <div className="notice">{value.resolution_reason}</div>
       )}
+      {value.background_changed && (
+        <div className="notice">
+          {t(
+            value.background_image_id
+              ? "backgroundReplacement"
+              : "backgroundRemoval",
+          )}
+        </div>
+      )}
       {value.type !== "move" && <DiffView value={value.diff} />}
       <div className="review-images">
         {value.images?.map((image) => (
@@ -479,6 +538,37 @@ export function ProposalPage() {
       )}
       <div className="panel">
         <ProposalContent value={value} />
+        {value.status === "pending" &&
+          session?.user.id === value.author_id &&
+          value.images.map((image) => (
+            <label className="button secondary" key={image.id}>
+              {t("retryUpload")}
+              <input
+                className="file-input"
+                type="file"
+                aria-label={t("retryUpload") + " " + image.id}
+                accept="image/png,image/jpeg,image/webp"
+                onChange={(e) => {
+                  const file = e.target.files?.[0];
+                  if (file)
+                    void action.run(async () => {
+                      const signed = await api<{ url: string }>(
+                        "/proposals/" + value.id + "/images",
+                        "POST",
+                        {
+                          id: image.id,
+                          size: file.size,
+                          format: imageFormat(file),
+                        },
+                      );
+                      await upload(signed.url, file);
+                      result.reload();
+                      action.setSuccess("imageAttached");
+                    });
+                }}
+              />
+            </label>
+          ))}
         {value.status === "pending" && session?.user.id === value.author_id && (
           <label className="button secondary">
             <ImagePlus size={17} />
@@ -616,26 +706,37 @@ export function Moderation() {
   }
   async function decide(accepted: boolean) {
     await action.run(async () => {
-      if (tab === "proposals" && proposal) {
-        await api(
-          "/moderation/proposals/" +
-            proposal.id +
-            "/" +
-            (accepted ? "approve" : "reject"),
-          "POST",
-          { reason },
-        );
-        setProposal(null);
+      try {
+        if (tab === "proposals" && proposal) {
+          await api(
+            "/moderation/proposals/" +
+              proposal.id +
+              "/" +
+              (accepted ? "approve" : "reject"),
+            "POST",
+            { reason },
+          );
+          setProposal(null);
+        }
+        if (tab === "reports" && report) {
+          await api("/moderation/reports/" + report.id + "/resolve", "POST", {
+            accepted,
+            reason,
+          });
+          setReport(null);
+        }
+        action.setSuccess("moderationDone");
+        setEmpty(false);
+      } catch (error) {
+        if (
+          error instanceof ApiError &&
+          error.code === "active_moderation_lease_required"
+        ) {
+          if (tab === "proposals") setProposal(null);
+          else setReport(null);
+        }
+        throw error;
       }
-      if (tab === "reports" && report) {
-        await api("/moderation/reports/" + report.id + "/resolve", "POST", {
-          accepted,
-          reason,
-        });
-        setReport(null);
-      }
-      action.setSuccess("moderationDone");
-      setEmpty(false);
     });
   }
   const item = tab === "proposals" ? proposal : report;

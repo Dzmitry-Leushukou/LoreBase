@@ -41,11 +41,19 @@ class ArticleApiTests(unittest.TestCase):
         self.assertEqual(before, after)
 
     def test_history_diff_and_search_scope(self):
-        history = self.check(200, request('GET', '/nodes/geralt-of-rivia/translations/en/history?limit=1'))
+        author = login(register('history')['login'])
+        reviewer = root_login()
+        slug = 'history-' + uuid.uuid4().hex
+        original = propose(author['access_token'], type='new_root', slug=slug, title='History verification', language='en', markdown='Original chronicle\n')
+        decide(original, reviewer)
+        current = self.check(200, request('GET', '/nodes/' + slug + '/translations/en'))
+        change = propose(author['access_token'], type='text_change', translation_id=current['translation_id'], base_version_id=current['id'], markdown='Original chronicle\n\n## Field notes\nA verified addition\n')
+        decide(change, reviewer)
+        history = self.check(200, request('GET', '/nodes/' + slug + '/translations/en/history?limit=1'))
         self.assertEqual(1, len(history['items']))
         cursor = history['next_cursor']
         self.assertIsNotNone(cursor)
-        older = self.check(200, request('GET', '/nodes/geralt-of-rivia/translations/en/history?limit=1&before=' + cursor))
+        older = self.check(200, request('GET', '/nodes/' + slug + '/translations/en/history?limit=1&before=' + cursor))
         self.assertEqual(1, len(older['items']))
         self.assertNotEqual(cursor, older['items'][0]['id'])
         diff = self.check(200, request('GET', '/diff?from=' + older['items'][0]['id'] + '&to=' + cursor))

@@ -120,6 +120,10 @@ class ProposalApiTests(unittest.TestCase):
         proposal = propose(self.token, type='new_root', slug='image-' + uuid.uuid4().hex, title='Illustrated universe', language='en', markdown='![Landscape](' + public_url + ')\n')
         upload = checked('POST', '/proposals/' + proposal['id'] + '/images', {'id': image_id, 'size': len(PNG), 'format': 'png', 'background': True}, self.token)
         self.assertEqual(public_url, upload['public_url'])
+        retry = checked('POST', '/proposals/' + proposal['id'] + '/images', {'id': image_id, 'size': len(PNG), 'format': 'png', 'background': True}, self.token)
+        self.assertEqual(upload['id'], retry['id'])
+        self.assert_status(409, request('POST', '/proposals/' + proposal['id'] + '/images', {'id': image_id, 'size': len(PNG)+1, 'format': 'png'}, self.token))
+        self.assertEqual(1, len(checked('GET', '/proposals/' + proposal['id'], token=self.token)['images']))
         with self.assertRaises(urllib.error.HTTPError) as private:
             urllib.request.urlopen(upload['public_url'], timeout=10)
         self.assertIn(private.exception.code, (403, 404))

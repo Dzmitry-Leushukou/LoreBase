@@ -50,6 +50,10 @@ class CommentsReportsTests(unittest.TestCase):
         self.assertEqual(403, request('PATCH', path, {'text': 'Forbidden'}, self.reviewers[0]['access_token'])[0])
         changed = checked('PATCH', path, {'text': 'An updated observation'}, self.token)
         self.assertEqual('An updated observation', changed['text'])
+        deadline=time.monotonic()+10
+        while not any(item['action']=='comment.edited' and item['target']==top[0]['id'] for item in checked('GET','/audit?limit=100',token=self.token)['items']):
+            self.assertLess(time.monotonic(),deadline,'Comment edit missing from audit')
+            time.sleep(0.1)
         deep = replies[0]
         for _ in range(8):
             deep = self.comment(deep['id'])

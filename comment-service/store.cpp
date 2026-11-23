@@ -60,6 +60,8 @@ Json::Value Store::edit(const Identity &actor,const std::string &id,const std::s
         auto rows=tx->execSqlSync("SELECT author_id FROM comments WHERE id=$1::uuid AND deleted_at IS NULL FOR UPDATE",id);
         ensure(!rows.empty(),404,"comment_not_found"); ensure(rows[0]["author_id"].as<std::string>()==actor.id,403,"only_author_can_edit_comment");
         tx->execSqlSync("UPDATE comments SET text=$2,edited_at=now() WHERE id=$1::uuid",id,text);
+        Json::Value data; data["actor_role"]=actor.role;
+        events_.enqueue(tx,Event::create("comment.edited",actor.id,id,data));
     });
     return get(id);
 }

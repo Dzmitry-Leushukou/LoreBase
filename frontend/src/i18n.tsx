@@ -1,4 +1,4 @@
-import { createContext, useContext, useState } from "react";
+import { createContext, useContext, useState, useEffect } from "react";
 import type { ReactNode } from "react";
 import en from "./locales/en.json";
 import ru from "./locales/ru.json";
@@ -13,6 +13,9 @@ export function I18n({ children }: { children: ReactNode }) {
   const [language, set] = useState(
     localStorage.getItem("lore.language") === "ru" ? "ru" : "en",
   );
+  useEffect(() => {
+    document.documentElement.lang = language;
+  }, [language]);
   function setLanguage(value: string) {
     set(value);
     localStorage.setItem("lore.language", value);

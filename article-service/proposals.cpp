@@ -146,6 +146,12 @@ Json::Value Proposals::upload(const Identity &actor,const std::string &id,const 
         ensure(rows[0]["status_id"].as<int>()==1 && rows[0]["type_id"].as<int>()!=5,409,"proposal_cannot_receive_images");
         auto formats=tx->execSqlSync("SELECT id FROM image_formats WHERE name=$1",format);
         ensure(!formats.empty(),400,"unsupported_image_format");
+        auto existing=tx->execSqlSync("SELECT edit_id,size,format_id FROM images WHERE id=$1::uuid",imageId);
+        if (!existing.empty()) {
+            ensure(existing[0]["edit_id"].as<std::string>()==id && existing[0]["size"].as<int64_t>()==static_cast<int64_t>(input["size"].asUInt64()) && existing[0]["format_id"].as<int>()==formats[0]["id"].as<int>(),409,"image_upload_metadata_mismatch");
+            tx->execSqlSync("UPDATE images SET upload_expires_at=now()+interval '15 minutes' WHERE id=$1::uuid",imageId);
+            return;
+        }
         auto totals=tx->execSqlSync("SELECT count(*) AS count,COALESCE(sum(size),0)::bigint AS bytes FROM images WHERE edit_id=$1::uuid",id);
         ensure(totals[0]["count"].as<int64_t>()<envInt("IMAGE_MAX_FILES",20),400,"image_count_limit");
         ensure(totals[0]["bytes"].as<int64_t>()+static_cast<int64_t>(input["size"].asUInt64())<=envInt("IMAGE_MAX_EDIT_BYTES",104857600),400,"edit_image_size_limit");

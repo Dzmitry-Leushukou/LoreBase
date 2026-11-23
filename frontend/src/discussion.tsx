@@ -107,7 +107,19 @@ function CommentBatch({
             <CommentItem
               key={item.id}
               item={item}
-              refresh={() => void load()}
+              refresh={async () => {
+                const updated: Comment[] = [];
+                let after: string | null = null;
+                do {
+                  const batch: Batch<Comment> = await api<Batch<Comment>>(
+                    path + "?limit=3" + (after ? "&after=" + after : ""),
+                  );
+                  updated.push(...batch.items);
+                  after = batch.next_cursor;
+                } while (after && updated.length < items.length);
+                setItems(updated);
+                setCursor(after);
+              }}
             />
           ))}
         </div>
@@ -130,7 +142,7 @@ function CommentItem({
   refresh,
 }: {
   item: Comment;
-  refresh: () => void;
+  refresh: () => Promise<void>;
 }) {
   const { t } = useI18n(),
     { session } = useAuth(),
@@ -165,7 +177,7 @@ function CommentItem({
                 void action.run(async () => {
                   await api("/comments/" + item.id, "PATCH", { text });
                   setEdit(false);
-                  refresh();
+                  await refresh();
                 }),
             )}
           >
@@ -224,7 +236,7 @@ function CommentItem({
                 void action.run(async () => {
                   await api("/comments/" + item.id, "DELETE");
                   setConfirm(false);
-                  refresh();
+                  await refresh();
                 })
               }
             >
@@ -247,7 +259,7 @@ function CommentItem({
                   setReply(false);
                   setReplies(true);
                   setRevision((x) => x + 1);
-                  refresh();
+                  await refresh();
                 }),
             )}
           >

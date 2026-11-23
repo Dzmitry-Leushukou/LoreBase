@@ -285,6 +285,8 @@ function useBatch<T>(path: string) {
         items: [...result.data.items, ...next.items],
         next_cursor: next.next_cursor,
       });
+    } catch (error) {
+      window.dispatchEvent(new CustomEvent("lore.error", { detail: error }));
     } finally {
       setMoreBusy(false);
     }
@@ -533,73 +535,77 @@ export function People() {
             <Badge value={user.banned ? "banned" : "active"} />
           </div>
           <code>{user.id}</code>
-          <div className="management-actions">
-            {rank >= 2 && (
-              <form
-                onSubmit={prevent(
-                  () =>
-                    void action.run(async () => {
-                      setUser(
-                        await api<User>("/users/" + user.id + "/role", "PUT", {
-                          role,
-                        }),
-                      );
-                      action.setSuccess("saved");
-                    }),
-                )}
-              >
-                <Field label="role">
-                  <select
-                    value={role}
-                    onChange={(e) => setRole(e.target.value)}
-                  >
-                    {["user", "moderator", ...(rank >= 3 ? ["admin"] : [])].map(
-                      (value) => (
-                        <option key={value} value={value}>
-                          {t(value)}
-                        </option>
-                      ),
-                    )}
-                  </select>
-                </Field>
-                <p>{t("roleHint")}</p>
-                <Submit busy={action.busy}>{t("assignRole")}</Submit>
-              </form>
-            )}
-            <div>
-              <button
-                className="button danger"
-                onClick={() => setConfirm(true)}
-              >
-                {t(user.banned ? "unban" : "ban")}
-              </button>
-              {confirm && (
-                <div className="notice">
-                  <p>{t(user.banned ? "unbanConfirm" : "banConfirm")}</p>
-                  <button
-                    onClick={() =>
+          {["user", "moderator", "admin", "superadmin"].indexOf(user.role) >= rank ? (
+            <p>{t("target_must_have_lower_role")}</p>
+          ) : (
+            <div className="management-actions">
+              {rank >= 2 && (
+                <form
+                  onSubmit={prevent(
+                    () =>
                       void action.run(async () => {
                         setUser(
-                          await api<User>(
-                            "/users/" + user.id + "/ban",
-                            user.banned ? "DELETE" : "POST",
-                            user.banned ? undefined : {},
-                          ),
+                          await api<User>("/users/" + user.id + "/role", "PUT", {
+                            role,
+                          }),
                         );
-                        setConfirm(false);
                         action.setSuccess("saved");
-                      })
-                    }
-                  >
-                    {t("confirm")}
-                  </button>
-                  <button onClick={() => setConfirm(false)}>
-                    {t("cancel")}
-                  </button>
-                </div>
+                      }),
+                  )}
+                >
+                  <Field label="role">
+                    <select
+                      value={role}
+                      onChange={(e) => setRole(e.target.value)}
+                    >
+                      {["user", "moderator", ...(rank >= 3 ? ["admin"] : [])].map(
+                        (value) => (
+                          <option key={value} value={value}>
+                            {t(value)}
+                          </option>
+                        ),
+                      )}
+                    </select>
+                  </Field>
+                  <p>{t("roleHint")}</p>
+                  <Submit busy={action.busy}>{t("assignRole")}</Submit>
+                </form>
               )}
+              <div>
+                <button
+                  className="button danger"
+                  onClick={() => setConfirm(true)}
+                >
+                  {t(user.banned ? "unban" : "ban")}
+                </button>
+                {confirm && (
+                  <div className="notice">
+                    <p>{t(user.banned ? "unbanConfirm" : "banConfirm")}</p>
+                    <button
+                      onClick={() =>
+                        void action.run(async () => {
+                          setUser(
+                            await api<User>(
+                              "/users/" + user.id + "/ban",
+                              user.banned ? "DELETE" : "POST",
+                              user.banned ? undefined : {},
+                            ),
+                          );
+                          setConfirm(false);
+                          action.setSuccess("saved");
+                        })
+                      }
+                    >
+                      {t("confirm")}
+                    </button>
+                    <button onClick={() => setConfirm(false)}>
+                      {t("cancel")}
+                    </button>
+                  </div>
+                )}
+              </div>
             </div>
-          </div>
+          )}
         </div>
       )}
     </>

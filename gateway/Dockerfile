@@ -14,7 +14,7 @@ COPY comment-service comment-service
 COPY report-service report-service
 COPY notification-service notification-service
 COPY tests tests
-RUN cmake -S . -B /build -G Ninja -DCMAKE_BUILD_TYPE=Release && cmake --build /build -j 4
+RUN cmake -S . -B /build -G Ninja -DCMAKE_BUILD_TYPE=Release && cmake --build /build -j 2
 FROM debian:trixie-slim
 COPY --from=golang:1.25-bookworm /etc/ssl/certs/ca-certificates.crt /etc/ssl/certs/ca-certificates.crt
 RUN mkdir -p /usr/lib/ssl && ln -sf /etc/ssl/certs/ca-certificates.crt /usr/lib/ssl/cert.pem && sed -i -e s,http://deb.debian.org/debian-security,https://security.debian.org/debian-security,g -e s,http://deb.debian.org/debian,https://mirrors.kernel.org/debian,g /etc/apt/sources.list.d/debian.sources && apt-get update && apt-get install -y --no-install-recommends libjsoncpp26 libssl3t64 libuuid1 zlib1g libpq5 libhiredis1.1.0 librabbitmq4 libargon2-1 libicu76 curl ca-certificates && rm -rf /var/lib/apt/lists/*

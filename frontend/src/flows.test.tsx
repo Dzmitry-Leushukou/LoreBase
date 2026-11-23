@@ -6,10 +6,12 @@ import { I18n } from "./i18n";
 import { Auth } from "./account";
 import { Home, SearchPage } from "./wiki";
 import { Editor, Moderation } from "./editing";
-import { api, setSession } from "./api";
+import { api, setSession, ApiError, upload } from "./api";
+import { Discussion } from "./discussion";
 vi.mock("./api", async (original) => ({
   ...(await original<typeof import("./api")>()),
   api: vi.fn(),
+  upload: vi.fn(),
 }));
 vi.mock("./App", () => ({
   useAuth: () => ({
@@ -37,6 +39,7 @@ beforeEach(() => {
   localStorage.clear();
   sessionStorage.clear();
   request.mockReset();
+  vi.mocked(upload).mockReset();
   setSession(null);
 });
 afterEach(cleanup);
@@ -155,5 +158,117 @@ describe("critical reader and review flows", () => {
       ),
     );
     expect(await screen.findByText("Decision saved.")).toBeInTheDocument();
+  });
+  it("keeps the second comment batch visible after a reply", async () => {
+    const comments = Array.from({ length: 6 }, (_, index) => ({
+      id: String(index),
+      translation_id: "translation",
+      author_id: "other",
+      text: "Observation " + index,
+      has_replies: false,
+      created_at: "2026-11-23T12:00:00Z",
+    }));
+    request.mockImplementation(async (path, method) => {
+      if (method === "POST") return {} as never;
+      if (path.startsWith("/comments/5/"))
+        return {
+          items: [
+            { ...comments[0], id: "reply", text: "Reply on second batch" },
+          ],
+          next_cursor: null,
+        } as never;
+      return {
+        items: comments.slice(
+          path.includes("after=2") ? 3 : 0,
+          path.includes("after=2") ? 6 : 3,
+        ),
+        next_cursor: path.includes("after=2") ? null : "2",
+      } as never;
+    });
+    mount(<Discussion translation="translation" />);
+    await userEvent.click(
+      await screen.findByRole("button", { name: "Load more" }),
+    );
+    const item = screen.getByText("Observation 5").closest("article")!;
+    await userEvent.click(item.querySelector("button")!);
+    await userEvent.type(
+      screen.getByLabelText("Reply"),
+      "Reply on second batch",
+    );
+    await userEvent.click(screen.getByRole("button", { name: "Post reply" }));
+    expect(
+      await screen.findByText("Reply on second batch"),
+    ).toBeInTheDocument();
+    expect(screen.getByText("Observation 5")).toBeInTheDocument();
+    expect(screen.getByText("Observation 0")).toBeInTheDocument();
+  });
+  it("uploads a background without changing text and retries the same proposal and image", async () => {
+    vi.spyOn(URL, "createObjectURL").mockReturnValue("blob:preview");
+    vi.spyOn(URL, "revokeObjectURL").mockImplementation(() => {});
+    request.mockImplementation(async (path) =>
+      path.endsWith("/images")
+        ? { url: "https://storage.test/upload" }
+        : ({ id: "proposal-id" } as never),
+    );
+    vi.mocked(upload)
+      .mockRejectedValueOnce(new ApiError(503, "upload_failed"))
+      .mockResolvedValue(undefined);
+    mount(<Editor />, "/edit?type=new_root");
+    await userEvent.type(screen.getByLabelText("Title"), "Background world");
+    await userEvent.type(screen.getByLabelText("Markdown"), "Original text");
+    await userEvent.upload(
+      screen.getByLabelText("Attach images"),
+      new File(["png"], "forest.png", { type: "image/png" }),
+    );
+    await userEvent.click(screen.getByLabelText("Include in article text"));
+    await userEvent.click(screen.getByLabelText("Use as background"));
+    await userEvent.click(
+      screen.getByRole("button", { name: "Submit for review" }),
+    );
+    await userEvent.click(
+      await screen.findByRole("button", { name: "Retry image upload" }),
+    );
+    await waitFor(() => expect(upload).toHaveBeenCalledTimes(2));
+    const proposals = request.mock.calls.filter(
+      ([path]) => path === "/proposals",
+    );
+    expect(proposals).toHaveLength(1);
+    expect(proposals[0][2]).toMatchObject({ markdown: "Original text" });
+    const images = request.mock.calls.filter(([path]) =>
+      path.endsWith("/images"),
+    );
+    expect(images).toHaveLength(2);
+    expect(images[0][2]).toEqual(images[1][2]);
+    expect(images[0][2]).toMatchObject({ background: true });
+  });
+  it("offers the next item when another reviewer invalidates a lease", async () => {
+    request.mockImplementation(async (path) => {
+      if (path.endsWith("/approve"))
+        throw new ApiError(409, "active_moderation_lease_required");
+      return {
+        id: "stale",
+        title: "Leased contribution",
+        type: "text_change",
+        status: "pending",
+        author_id: "other",
+        created_at: "2026-11-23T12:00:00Z",
+        lease_until: new Date(Date.now() + 1800000).toISOString(),
+        diff: [],
+        images: [],
+      } as never;
+    });
+    mount(<Moderation />);
+    await userEvent.click(
+      screen.getByRole("button", { name: "Review next contribution" }),
+    );
+    await userEvent.click(
+      await screen.findByRole("button", { name: "Approve" }),
+    );
+    expect(
+      await screen.findByRole("button", { name: "Review next contribution" }),
+    ).toBeEnabled();
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "This reservation has expired",
+    );
   });
 });

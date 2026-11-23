@@ -1,8 +1,27 @@
 import { afterEach, expect, it, vi } from "vitest";
-import { api, getSession, setSession } from "./api";
+import { api, getSession, setSession, refresh } from "./api";
 afterEach(() => {
   setSession(null);
   vi.unstubAllGlobals();
+});
+it("uses a session rotated by another tab instead of reusing its old refresh token", async () => {
+  const old = {
+    access_token: "old-access",
+    refresh_token: "old-refresh",
+    user: { id: "reader-id", login: "reader", role: "user", banned: false },
+  };
+  setSession(old);
+  const fresh = {
+    ...old,
+    access_token: "new-access",
+    refresh_token: "new-refresh",
+  };
+  localStorage.setItem("lore.session", JSON.stringify(fresh));
+  const fetcher = vi.fn();
+  vi.stubGlobal("fetch", fetcher);
+  await refresh(old.access_token);
+  expect(fetcher).not.toHaveBeenCalled();
+  expect(getSession()?.refresh_token).toBe("new-refresh");
 });
 it("rotates once before concurrent requests and uses the fresh access token", async () => {
   const token = (expires: number) =>
