@@ -4,7 +4,6 @@ int main() {
     try {
         lore::Config config;
         auto db = lore::connectDatabase(config.database);
-        lore::migrate(db, "/app/migrations/" + config.service);
         lore::EventBus events(config, db);
         lore::articles::Service articles{lore::articles::Store(db),db,events};
         articles.install();

@@ -1,0 +1,2 @@
+CREATE TABLE event_receipts (event_id UUID PRIMARY KEY, received_at TIMESTAMPTZ NOT NULL DEFAULT now());
+CREATE TABLE event_outbox (event_id UUID PRIMARY KEY,type TEXT NOT NULL,occurred_at TIMESTAMPTZ NOT NULL,actor TEXT NOT NULL,target TEXT NOT NULL,data JSONB NOT NULL);

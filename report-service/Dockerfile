@@ -22,12 +22,6 @@ COPY --from=build /usr/local/lib /usr/local/lib
 RUN ldconfig
 COPY --from=build /build/gateway /build/user-service /build/article-service /build/comment-service /build/report-service /build/notification-service /build/event_tests /build/user_tests /build/gateway_fixture /build/article_tests /app/bin/
 COPY --from=build /build/CTestTestfile.cmake /app/tests/
-COPY gateway/migrations /app/migrations/gateway
-COPY user-service/migrations /app/migrations/user-service
-COPY article-service/migrations /app/migrations/article-service
-COPY comment-service/migrations /app/migrations/comment-service
-COPY report-service/migrations /app/migrations/report-service
-COPY notification-service/migrations /app/migrations/notification-service
 RUN useradd --system --uid 10001 app
 USER app
 WORKDIR /app
