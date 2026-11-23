@@ -213,7 +213,7 @@ Json::Value Proposals::decide(const Identity &actor,const std::string &id,bool a
             if (type=="new_root" || type=="new_article" || type=="new_translation") {
                 translation=tx->execSqlSync("INSERT INTO translations(node_id,language_id) SELECT $1::uuid,id FROM languages WHERE code=$2 RETURNING id",node,proposal["language"].asString())[0]["id"].as<std::string>();
             }
-            if (type=="move") tx->execSqlSync("SELECT move_node_branch($1::uuid,NULLIF($2,'')::uuid)",node,parent);
+            if (type=="move") tx->execSqlSync("CALL move_node_branch($1::uuid,NULLIF($2,'')::uuid)",node,parent);
             else {
                 auto markdown=proposal["new_text"].asString();
                 for (const auto &image : proposal["images"]) {

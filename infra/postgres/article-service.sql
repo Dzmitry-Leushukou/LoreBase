@@ -69,7 +69,7 @@ BEGIN
 END;
 $function$;
 CREATE TRIGGER nodes_slug_immutable BEFORE UPDATE OF slug ON nodes FOR EACH ROW EXECUTE FUNCTION preserve_node_slug();
-CREATE FUNCTION move_node_branch(moving_id UUID,parent_id UUID) RETURNS VOID LANGUAGE plpgsql AS $function$
+CREATE PROCEDURE move_node_branch(moving_id UUID,parent_id UUID) LANGUAGE plpgsql AS $procedure$
 DECLARE previous_path LTREE;
 parent_path LTREE;
 next_path LTREE;
@@ -87,8 +87,8 @@ BEGIN
     END IF;
     UPDATE nodes SET path=CASE WHEN path=previous_path THEN next_path ELSE next_path || subpath(path,nlevel(previous_path)) END WHERE path <@ previous_path;
 END;
-$function$;
-CREATE FUNCTION soft_delete_node(deleting_id UUID) RETURNS VOID LANGUAGE plpgsql AS $function$
+$procedure$;
+CREATE PROCEDURE soft_delete_node(deleting_id UUID) LANGUAGE plpgsql AS $procedure$
 DECLARE deleting_path LTREE;
 BEGIN
     PERFORM pg_advisory_xact_lock(418026);
@@ -97,7 +97,7 @@ BEGIN
     IF EXISTS(SELECT 1 FROM nodes WHERE path <@ deleting_path AND id<>deleting_id AND deleted_at IS NULL) THEN RAISE EXCEPTION 'node_has_children'; END IF;
     UPDATE nodes SET deleted_at=now() WHERE id=deleting_id;
 END;
-$function$;
+$procedure$;
 CREATE TABLE proposal_types (id SMALLINT PRIMARY KEY,name TEXT NOT NULL UNIQUE);
 INSERT INTO proposal_types VALUES(1,'new_root'),(2,'new_article'),(3,'new_translation'),(4,'text_change'),(5,'move');
 CREATE TABLE edit_statuses (id SMALLINT PRIMARY KEY,name TEXT NOT NULL UNIQUE);

@@ -36,7 +36,7 @@ void Store::deleteRequested(const Transaction &tx,const Event &event,EventBus &e
         data["reason"]="node_has_children";
         events.enqueue(tx,Event::create("node.deletion.rejected",event.actor,event.target,data)); return;
     }
-    tx->execSqlSync("SELECT soft_delete_node($1::uuid)",event.target);
+    tx->execSqlSync("CALL soft_delete_node($1::uuid)",event.target);
     events.enqueue(tx,Event::create("node.deleted",event.actor,event.target,data));
 }
 Json::Value Store::summary(const drogon::orm::Row &row,const std::string &language) const {

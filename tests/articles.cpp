@@ -64,6 +64,7 @@ int main() {
         require(slugFromTitle("Геральт из Ривии")=="geral-t-iz-rivii" || slugFromTitle("Геральт из Ривии")=="geralt-iz-rivii","transliteration_failed");
         require(validSlug(slugFromTitle("你好 Мир Test 42!")) && !validSlug("unsafe/path") && !validSlug("duplicate--dash"),"slug_validation_failed");
         auto db=connectDatabase(env("DATABASE_URL"));
+        require(db->execSqlSync("SELECT count(*) AS count FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace WHERE n.nspname='public' AND p.proname IN ('move_node_branch','soft_delete_node') AND p.prokind='p'")[0]["count"].as<int>()==2,"stored_procedures_missing");
         auto tx=db->newTransaction();
         std::vector<std::string> ids;
         for (int i=0;i<4;++i) ids.push_back(drogon::utils::getUuid());
@@ -80,13 +81,13 @@ int main() {
         require(tx->execSqlSync("SELECT effective_background_key FROM published_nodes WHERE id=$1::uuid",ids[2])[0]["effective_background_key"].as<std::string>()=="public/backgrounds/leaf.png","own_background_not_selected");
         tx->execSqlSync(R"(CREATE FUNCTION pg_temp.change_slug(target UUID) RETURNS BOOLEAN LANGUAGE plpgsql AS $$ BEGIN UPDATE nodes SET slug='altered-'||target::text WHERE id=target; RETURN FALSE; EXCEPTION WHEN OTHERS THEN RETURN SQLERRM='published_slug_is_immutable'; END; $$)");
         require(tx->execSqlSync("SELECT pg_temp.change_slug($1::uuid) AS rejected",ids[0])[0]["rejected"].as<bool>(),"published_slug_was_changed");
-        tx->execSqlSync("SELECT move_node_branch($1::uuid,$2::uuid)",ids[1],ids[3]);
+        tx->execSqlSync("CALL move_node_branch($1::uuid,$2::uuid)",ids[1],ids[3]);
         require(tx->execSqlSync("SELECT id FROM nodes WHERE path <@ $1::ltree",d).size()==3,"move_did_not_move_subtree");
-        tx->execSqlSync(R"(CREATE FUNCTION pg_temp.forbidden_move(moving UUID,parent UUID) RETURNS BOOLEAN LANGUAGE plpgsql AS $$ BEGIN PERFORM move_node_branch(moving,parent); RETURN FALSE; EXCEPTION WHEN OTHERS THEN RETURN SQLERRM='cannot_move_into_descendant'; END; $$)");
+        tx->execSqlSync(R"(CREATE FUNCTION pg_temp.forbidden_move(moving UUID,parent UUID) RETURNS BOOLEAN LANGUAGE plpgsql AS $$ BEGIN CALL move_node_branch(moving,parent); RETURN FALSE; EXCEPTION WHEN OTHERS THEN RETURN SQLERRM='cannot_move_into_descendant'; END; $$)");
         require(tx->execSqlSync("SELECT pg_temp.forbidden_move($1::uuid,$2::uuid) AS rejected",ids[3],ids[2])[0]["rejected"].as<bool>(),"descendant_move_was_allowed");
-        tx->execSqlSync(R"(CREATE FUNCTION pg_temp.forbidden_delete(target UUID) RETURNS BOOLEAN LANGUAGE plpgsql AS $$ BEGIN PERFORM soft_delete_node(target); RETURN FALSE; EXCEPTION WHEN OTHERS THEN RETURN SQLERRM='node_has_children'; END; $$)");
+        tx->execSqlSync(R"(CREATE FUNCTION pg_temp.forbidden_delete(target UUID) RETURNS BOOLEAN LANGUAGE plpgsql AS $$ BEGIN CALL soft_delete_node(target); RETURN FALSE; EXCEPTION WHEN OTHERS THEN RETURN SQLERRM='node_has_children'; END; $$)");
         require(tx->execSqlSync("SELECT pg_temp.forbidden_delete($1::uuid) AS rejected",ids[3])[0]["rejected"].as<bool>(),"parent_deletion_was_allowed");
-        tx->execSqlSync("SELECT soft_delete_node($1::uuid)",ids[2]);
+        tx->execSqlSync("CALL soft_delete_node($1::uuid)",ids[2]);
         require(tx->execSqlSync("SELECT id FROM published_nodes WHERE id=$1::uuid",ids[2]).empty(),"soft_deleted_node_is_public");
         require(tx->execSqlSync("SELECT id FROM nodes WHERE id=$1::uuid AND deleted_at IS NOT NULL",ids[2]).size()==1,"soft_delete_removed_node");
         tx->rollback(); tx.reset();
