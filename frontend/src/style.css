@@ -2475,7 +2475,9 @@ td pre {
   font-weight: 600;
   padding: 7px 16px;
   cursor: pointer;
-  transition: background 0.15s, border-color 0.15s;
+  transition:
+    background 0.15s,
+    border-color 0.15s;
 }
 .load-more-button:hover {
   background: #f1f5ec;

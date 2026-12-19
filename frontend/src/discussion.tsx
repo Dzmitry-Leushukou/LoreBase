@@ -135,13 +135,11 @@ function CommentBatch({
         <div className="comment-list">
           {[
             ...items,
-            ...added.filter((extra) => !items.some((item) => item.id === extra.id)),
+            ...added.filter(
+              (extra) => !items.some((item) => item.id === extra.id),
+            ),
           ].map((item) => (
-            <CommentItem
-              key={item.id}
-              item={item}
-              refresh={sync}
-            />
+            <CommentItem key={item.id} item={item} refresh={sync} />
           ))}
         </div>
       )}

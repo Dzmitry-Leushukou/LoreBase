@@ -807,7 +807,10 @@ export function Moderation() {
                   <blockquote>{report.target_details.text}</blockquote>
                 )}
                 {report.target_details?.deleted && <p>{t("deletedComment")}</p>}
-                <Link className="text-link" to={"/profile/" + report.reporter_id}>
+                <Link
+                  className="text-link"
+                  to={"/profile/" + report.reporter_id}
+                >
                   {t("reporter")} <UserName id={report.reporter_id} />
                 </Link>
               </>

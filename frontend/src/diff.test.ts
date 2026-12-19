@@ -8,18 +8,26 @@ describe("wordDiff", () => {
     );
     expect(result).not.toBeNull();
     const [before, after] = result!;
-    expect(before.filter((piece) => piece.changed).map((piece) => piece.text)).toEqual(["green"]);
-    expect(after.filter((piece) => piece.changed).map((piece) => piece.text)).toEqual(["amber"]);
+    expect(
+      before.filter((piece) => piece.changed).map((piece) => piece.text),
+    ).toEqual(["green"]);
+    expect(
+      after.filter((piece) => piece.changed).map((piece) => piece.text),
+    ).toEqual(["amber"]);
   });
   it("gives up on lines that share almost nothing", () => {
-    expect(wordDiff("Completely different text here", "Nothing alike at all")).toBeNull();
+    expect(
+      wordDiff("Completely different text here", "Nothing alike at all"),
+    ).toBeNull();
   });
 });
 import { plainExcerpt } from "./wiki";
 describe("plainExcerpt", () => {
   it("drops wiki links and table pipes from search snippets", () => {
     expect(
-      plainExcerpt("«HL»harbor«/HL»|Glass «HL»Harbor«/HL»]] | The capital | | Saltmere |"),
+      plainExcerpt(
+        "«HL»harbor«/HL»|Glass «HL»Harbor«/HL»]] | The capital | | Saltmere |",
+      ),
     ).toBe("Glass «HL»Harbor«/HL» · The capital · Saltmere");
   });
 });

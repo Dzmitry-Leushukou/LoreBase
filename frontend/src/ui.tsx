@@ -102,7 +102,8 @@ export function useData<T>(
   };
 }
 const users = new Map<string, Promise<User | null>>();
-const userIdPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const userIdPattern =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 function loadUser(id: string) {
   let request = users.get(id);
   if (!request) {
@@ -133,7 +134,13 @@ export function UserName({ id }: { id: string }) {
   const user = usePublicUser(id);
   return <>{user?.login || id.slice(0, 8)}</>;
 }
-export function UserAvatar({ id, className }: { id: string; className: string }) {
+export function UserAvatar({
+  id,
+  className,
+}: {
+  id: string;
+  className: string;
+}) {
   const user = usePublicUser(id);
   const name = user?.login || id;
   return user?.avatar_url ? (
@@ -187,7 +194,11 @@ export function LoadMore({
     stalled = useRef(false);
   const loading = busy || running;
   useEffect(() => {
-    if (!auto || !sentinel.current || typeof IntersectionObserver === "undefined")
+    if (
+      !auto ||
+      !sentinel.current ||
+      typeof IntersectionObserver === "undefined"
+    )
       return;
     const observer = new IntersectionObserver(
       ([entry]) => setVisible(entry.isIntersecting),
@@ -393,7 +404,10 @@ export function ReportTarget({ report }: { report: Report }) {
     return (
       <>
         {t("targetArticle")}{" "}
-        <Link className="text-link" to={"/wiki/" + details.slug + "/" + language}>
+        <Link
+          className="text-link"
+          to={"/wiki/" + details.slug + "/" + language}
+        >
           {details.title || details.slug}
         </Link>
       </>
@@ -414,7 +428,10 @@ function pieces(list: string[], keep: boolean[]) {
   });
   return result;
 }
-export function wordDiff(before: string, after: string): [Piece[], Piece[]] | null {
+export function wordDiff(
+  before: string,
+  after: string,
+): [Piece[], Piece[]] | null {
   const a = tokens(before),
     b = tokens(after);
   if (!a.length || !b.length || a.length * b.length > 400000) return null;
@@ -456,7 +473,7 @@ function rows(lines: Line[], open: Set<number>): Row[] {
     text: line.text.replace(/\r?\n$/, ""),
   }));
   const marked: Row[] = [];
-  for (let index = 0; index < clean.length; ) {
+  for (let index = 0; index < clean.length;) {
     if (clean[index].operation !== "delete") {
       marked.push({ kind: "line", ...clean[index] });
       index++;
@@ -483,7 +500,7 @@ function rows(lines: Line[], open: Set<number>): Row[] {
   }
   const context = 3,
     result: Row[] = [];
-  for (let index = 0; index < marked.length; ) {
+  for (let index = 0; index < marked.length;) {
     const row = marked[index];
     if (row.kind !== "line" || row.operation !== "equal") {
       result.push(row);
