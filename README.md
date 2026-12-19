@@ -68,9 +68,23 @@ Without demo data: `docker compose up -d --build --wait`.
 | `gold_seller_77` | banned user | sign-in is refused |
 | `SUPERADMIN_LOGIN` | superadmin | `SUPERADMIN_PASSWORD` |
 
-Flags: `--users-only` creates only the accounts, `--published-only` skips the pending proposal and report (used by the API tests), `--heroes5` adds the Heroes V section with images in English and Russian, `--folklore` adds the bilingual Slavic Folk Tales universe illustrated with public-domain paintings by Vasnetsov, Bilibin, Repin and others (sources in `scripts/demo/folklore/CREDITS.md`), `--showcase` adds the extended demo: The Witcher branch and the original Ashen Archipelago world with illustrations and section backgrounds, version history, a move, an approved deletion, rejected and outdated proposals, avatars, threaded discussions with an edited and a deleted comment, resolved and open reports, and pending proposals in the moderation queue. The texts and pictures live in `scripts/demo/`. `LORE_API_URL` points the script at another API address.
+Flags:
 
-The moderation queue hands out only the next item, so a first seed needs an empty queue. The edit limit (20 per day per author by default) still applies.
+| Flag | What it does |
+|---|---|
+| `--heroes5` | Heroes of Might and Magic: 14 articles about the factions, the world of Ashan and combat, in English and Russian |
+| `--showcase` | The Witcher branch and the original Ashen Archipelago world, plus everything around the content: version history, a move, an approved deletion, rejected and outdated proposals, avatars, threaded discussions with an edited and a deleted comment, resolved and open reports, pending items in the moderation queue |
+| `--folklore` | Slavic Folk Tales: 16 articles in both languages about bogatyrs, Baba Yaga, Koschei, the firebird and more, illustrated with paintings by Vasnetsov, Bilibin, Repin, Shishkin, Kramskoi and Kuindzhi |
+| `--users-only` | Only the accounts |
+| `--published-only` | Skips the pending proposal and report (used by the API tests) |
+
+`LORE_API_URL` points the script at another API address.
+
+All texts and pictures are in the repository under `scripts/demo/`: one Markdown file per article and language (`<slug>.en.md`, `<slug>.ru.md`) and an `assets/` folder next to them. To change the demo, edit those files and run the seed again: an article whose text differs from the published version gets a new version through the usual proposal and approval.
+
+The Ashen Archipelago illustrations and the avatars were drawn for this project. The paintings in Slavic Folk Tales are public domain and come from Wikimedia Commons; each source is listed in `scripts/demo/folklore/CREDITS.md`.
+
+The seed approves its own proposals as `mark_holloway`. Items already in the queue that it passes over stay reserved for that moderator until the lease runs out (`MODERATION_LEASE_SECONDS`, 30 minutes by default). The edit limit (20 per day per author by default) still applies.
 
 ## Tests
 
