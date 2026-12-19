@@ -45,6 +45,17 @@ class UserApiTests(unittest.TestCase):
             else:
                 self.assertTrue(allowed[role] <= {item['actor_role'] for item in items})
 
+    def test_user_list(self):
+        self.check(403, request('GET', '/users', token=self.actors['user']['access_token']))
+        login = self.actors['moderator']['user']['login']
+        found = self.check(200, request('GET', '/users?q=' + login.upper()[2:], token=self.actors['moderator']['access_token']))['items']
+        self.assertIn(login, [item['login'] for item in found])
+        self.assertTrue(all('password' not in item for item in found))
+        first = self.check(200, request('GET', '/users?limit=1', token=self.root['access_token']))
+        self.assertEqual(1, len(first['items']))
+        following = self.check(200, request('GET', '/users?limit=1&after=' + first['next_cursor'], token=self.root['access_token']))['items']
+        self.assertNotEqual(first['items'][0]['id'], following[0]['id'])
+
     def test_avatar(self):
         user = register('avatar')
         token = login(user['login'])['access_token']

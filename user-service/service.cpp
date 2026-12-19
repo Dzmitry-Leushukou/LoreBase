@@ -35,7 +35,7 @@ void Service::install() {
         catch (const std::exception &error) { log("error", "audit_retention_failed", error.what()); }
     });
     apiRoute("/auth/.*", {drogon::Post}, [this](const Request &request) { return authentication(request); });
-    apiRoute("/(?:users/.*|audit)", {drogon::Get,drogon::Post,drogon::Patch,drogon::Put,drogon::Delete}, [this](const Request &request) { return accounts(request); });
+    apiRoute("/(?:users(?:/.*)?|audit)", {drogon::Get,drogon::Post,drogon::Patch,drogon::Put,drogon::Delete}, [this](const Request &request) { return accounts(request); });
 }
 drogon::HttpResponsePtr Service::authentication(const Request &request) {
     auto body = requestBody(request);
@@ -94,6 +94,16 @@ drogon::HttpResponsePtr Service::accounts(const Request &request) {
         auto before = request->getParameter("before");
         ensure(before.empty() || std::regex_match(before,std::regex("[A-Fa-f0-9-]{36}")),400,"invalid_cursor");
         return jsonResponse(store_.audit(actor,before,limit));
+    }
+    if (request->path()=="/users" && method==drogon::Get) {
+        ensure(actor.permits("users.ban") || actor.permits("roles.manage"),403,"permission_denied");
+        int limit = 50;
+        auto value = request->getParameter("limit");
+        if (!value.empty()) { ensure(std::regex_match(value,std::regex("[0-9]{1,3}")),400,"invalid_limit"); limit=std::stoi(value); }
+        ensure(limit>=1 && limit<=100,400,"invalid_limit");
+        auto query = request->getParameter("q"), after = request->getParameter("after");
+        ensure(query.size()<=40 && after.size()<=40,400,"invalid_user_query");
+        return jsonResponse(store_.list(query,after,limit));
     }
     if (request->path()=="/users/me" && method==drogon::Get) return jsonResponse(store_.byId(actor.id).json());
     if (request->path()=="/users/me/edits" && method==drogon::Get) {

@@ -80,6 +80,14 @@ void Store::record(const Transaction &tx, const Event &event) {
     if (rank == 0) rank = 4;
     tx->execSqlSync("INSERT INTO audit_log(event_id,actor_id,actor_role_id,action,target,occurred_at,data) VALUES($1::uuid,$2,$3::int,$4,$5,$6::timestamptz,$7::jsonb) ON CONFLICT DO NOTHING", event.id, event.actor, rank, event.type, event.target, event.time, compactJson(event.data));
 }
+Json::Value Store::list(const std::string &query, const std::string &after, int limit) const {
+    auto rows = db_->execSqlSync("SELECT u.id,u.login,u.password_hash,r.name AS role,u.banned,u.avatar_url FROM users u JOIN roles r ON r.id=u.role_id WHERE (NULLIF($1,'') IS NULL OR strpos(lower(u.login),lower($1))>0) AND (NULLIF($2,'') IS NULL OR lower(u.login)>lower($2)) ORDER BY lower(u.login) LIMIT $3::int", query, after, limit+1);
+    Json::Value result;
+    result["items"] = Json::Value(Json::arrayValue);
+    for (size_t index=0; index<rows.size() && index<static_cast<size_t>(limit); ++index) result["items"].append(readUser(rows[index]).json());
+    result["next_cursor"] = rows.size()>static_cast<size_t>(limit) ? result["items"][limit-1]["login"] : Json::Value();
+    return result;
+}
 Json::Value Store::audit(const Identity &actor, const std::string &before, int limit) const {
     auto rows = db_->execSqlSync("SELECT a.event_id,a.actor_id,r.name AS actor_role,a.action,a.target,a.occurred_at,a.data::text AS data FROM audit_log a JOIN roles r ON r.id=a.actor_role_id WHERE ($1::int=4 OR ($1::int=1 AND a.actor_id=$2) OR ($1::int IN (2,3) AND a.actor_role_id<=$1::int)) AND (NULLIF($3,'') IS NULL OR (a.occurred_at,a.event_id)<(SELECT occurred_at,event_id FROM audit_log WHERE event_id=NULLIF($3,'')::uuid)) ORDER BY a.occurred_at DESC,a.event_id DESC LIMIT $4::int", roleRank(actor.role), actor.id, before, limit);
     Json::Value items(Json::arrayValue);

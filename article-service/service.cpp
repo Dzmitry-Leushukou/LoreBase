@@ -46,14 +46,15 @@ void Service::install() {
     });
 }
 drogon::HttpResponsePtr Service::read(const Request &request) {
-    auto language=request->getParameter("lang"); if (language.empty()) language="en";
+    auto requested=request->getParameter("lang");
+    auto language=requested.empty() ? std::string("en") : requested;
     ensure(language=="en" || language=="ru",400,"unsupported_language");
     auto parts=pathParts(request->path());
     Json::Value result;
     if (parts[0]=="search") {
         auto query=request->getParameter("q");
         ensure(query.size()<=500,400,"search_query_too_long");
-        result=store_.search(query,language,request->getParameter("branch"),integer(request,"offset",0,1000000),integer(request,"limit",20,100));
+        result=store_.search(query,requested,request->getParameter("branch"),integer(request,"offset",0,1000000),integer(request,"limit",20,100));
     } else if (parts[0]=="diff") result=store_.diff(request->getParameter("from"),request->getParameter("to"));
     else if (parts.size()==1) result=store_.children("",language);
     else if (parts.size()==2) result=store_.node(parts[1],language);

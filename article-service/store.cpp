@@ -16,9 +16,9 @@ Json::Value version(const drogon::orm::Row &row) {
 Store::Store(Database db) : db_(std::move(db)) {}
 Json::Value Store::internalNode(const std::string &id) const {
     requireUuid(id);
-    auto rows=db_->execSqlSync("SELECT n.id,n.slug,EXISTS(SELECT 1 FROM nodes c WHERE c.path <@ n.path AND c.id<>n.id AND c.deleted_at IS NULL) AS has_children FROM nodes n WHERE n.id=$1::uuid AND n.deleted_at IS NULL",id);
+    auto rows=db_->execSqlSync("SELECT n.id,n.slug,COALESCE((SELECT v.title FROM translations t JOIN versions v ON v.id=t.current_version_id WHERE t.node_id=n.id ORDER BY t.language_id LIMIT 1),n.slug) AS title,EXISTS(SELECT 1 FROM nodes c WHERE c.path <@ n.path AND c.id<>n.id AND c.deleted_at IS NULL) AS has_children FROM nodes n WHERE n.id=$1::uuid AND n.deleted_at IS NULL",id);
     ensure(!rows.empty(),404,"node_not_found");
-    Json::Value result; result["id"]=id; result["slug"]=rows[0]["slug"].as<std::string>(); result["has_children"]=rows[0]["has_children"].as<bool>(); return result;
+    Json::Value result; result["id"]=id; result["slug"]=rows[0]["slug"].as<std::string>(); result["title"]=rows[0]["title"].as<std::string>(); result["has_children"]=rows[0]["has_children"].as<bool>(); return result;
 }
 Json::Value Store::internalTranslation(const std::string &id) const {
     requireUuid(id);
@@ -113,11 +113,10 @@ Json::Value Store::diff(const std::string &before,const std::string &after) cons
     return result;
 }
 Json::Value Store::search(const std::string &query,const std::string &language,const std::string &branch,int offset,int limit) const {
-    auto languages=db_->execSqlSync("SELECT id FROM languages WHERE code=$1",language);
-    ensure(!languages.empty(),400,"unsupported_language");
+    if (!language.empty()) ensure(!db_->execSqlSync("SELECT id FROM languages WHERE code=$1",language).empty(),400,"unsupported_language");
     std::string path;
-    if (!branch.empty()) path=node(branch,language)["path"].asString();
-    auto rows=db_->execSqlSync("SELECT n.id AS node_id,n.slug,t.id AS translation_id,v.id AS version_id,v.title,l.code AS language,ts_headline(l.search_config,v.markdown,websearch_to_tsquery(l.search_config,$1),'StartSel=«HL»,StopSel=«/HL»,MaxWords=36,MinWords=12') AS excerpt,ts_rank_cd(t.search_vector,websearch_to_tsquery(l.search_config,$1)) AS rank FROM translations t JOIN languages l ON l.id=t.language_id JOIN versions v ON v.id=t.current_version_id JOIN nodes n ON n.id=t.node_id WHERE n.deleted_at IS NULL AND l.code=$2 AND t.search_vector @@ websearch_to_tsquery(l.search_config,$1) AND (NULLIF($3,'') IS NULL OR n.path <@ NULLIF($3,'')::ltree) ORDER BY rank DESC,n.slug LIMIT $4::int OFFSET $5::int",query,language,path,limit+1,offset);
+    if (!branch.empty()) path=node(branch,language.empty() ? std::string("en") : language)["path"].asString();
+    auto rows=db_->execSqlSync("SELECT n.id AS node_id,n.slug,t.id AS translation_id,v.id AS version_id,v.title,l.code AS language,ts_headline(l.search_config,v.markdown,websearch_to_tsquery(l.search_config,$1),'StartSel=«HL»,StopSel=«/HL»,MaxWords=36,MinWords=12') AS excerpt,ts_rank_cd(t.search_vector,websearch_to_tsquery(l.search_config,$1)) AS rank FROM translations t JOIN languages l ON l.id=t.language_id JOIN versions v ON v.id=t.current_version_id JOIN nodes n ON n.id=t.node_id WHERE n.deleted_at IS NULL AND (NULLIF($2,'') IS NULL OR l.code=$2) AND t.search_vector @@ websearch_to_tsquery(l.search_config,$1) AND (NULLIF($3,'') IS NULL OR n.path <@ NULLIF($3,'')::ltree) ORDER BY rank DESC,n.slug LIMIT $4::int OFFSET $5::int",query,language,path,limit+1,offset);
     Json::Value result; result["items"]=Json::Value(Json::arrayValue);
     for (size_t index=0;index<rows.size() && index<static_cast<size_t>(limit);++index) {
         Json::Value item;

@@ -65,6 +65,8 @@ class ArticleApiTests(unittest.TestCase):
         self.assertEqual([], scoped)
         russian = self.check(200, request('GET', '/search?lang=ru&q=' + quote('дракон')) )['items']
         self.assertTrue(any(item['slug'] == 'rampart' for item in russian))
+        every = self.check(200, request('GET', '/search?q=' + quote('dragon OR дракон')))['items']
+        self.assertTrue({'en', 'ru'} <= {item['language'] for item in every})
         self.check(400, request('GET', '/diff?from=invalid&to=invalid'))
 
     def test_sanitized_markdown_and_current_version_search(self):

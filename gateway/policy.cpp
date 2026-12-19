@@ -14,6 +14,7 @@ struct Rule {
 const std::vector<Rule> rules = {
     {drogon::Post,std::regex("/auth/(register|login|refresh)"),{"user-service",true}},
     {drogon::Post,std::regex("/auth/logout"),{"user-service"}},
+    {drogon::Get,std::regex("/users"),{"user-service",false,"users.ban",2}},
     {drogon::Get,std::regex("/users/me(?:/edits)?"),{"user-service"}},
     {drogon::Get,std::regex("/users/[A-Fa-f0-9-]{36}"),{"user-service",true}},
     {drogon::Patch,std::regex("/users/me"),{"user-service",false,"profile.manage"}},

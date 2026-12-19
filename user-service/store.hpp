@@ -18,6 +18,7 @@ class Store {
     User create(const std::string &login, const std::string &hash);
     std::optional<User> byLogin(const std::string &login) const;
     User byId(const std::string &id) const;
+    Json::Value list(const std::string &query, const std::string &after, int limit) const;
     Json::Value permissions(const std::string &role) const;
     User profile(const std::string &id, const std::string &login, const std::string &hash, const std::string &avatar);
     User role(const Identity &actor, const std::string &target, const std::string &role);
