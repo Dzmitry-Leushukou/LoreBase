@@ -85,9 +85,10 @@ export interface Comment {
 export interface Report {
   target_details?: {
     slug?: string;
+    title?: string;
     text?: string;
     deleted?: boolean;
-    article?: { slug: string; language: string };
+    article?: { slug: string; language: string; title?: string };
   };
   id: string;
   type: string;

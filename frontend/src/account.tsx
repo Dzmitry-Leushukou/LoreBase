@@ -4,7 +4,6 @@ import {
   ArrowRight,
   Bell,
   Check,
-  Copy,
   ImagePlus,
   ShieldCheck,
   Trash2,
@@ -25,7 +24,9 @@ import {
   Submit,
   Success,
   useAction,
+  ReportTarget,
   useData,
+  UserName,
 } from "./ui";
 import type {
   Audit,
@@ -124,7 +125,9 @@ export function Profile() {
     { session } = useAuth(),
     { t } = useI18n();
   const own = !id || id === session?.user.id;
-  const result = useData<User>(id ? "/users/" + id : "/users/me"),
+  const result = useData<User>(id ? "/users/" + id : "/users/me", {
+      live: !own,
+    }),
     [name, setName] = useState(""),
     [password, setPassword] = useState(""),
     [current, setCurrent] = useState("");
@@ -174,20 +177,6 @@ export function Profile() {
             <Badge value={user.role} />
             <Badge value={user.banned ? "banned" : "active"} />
           </div>
-          <label className="id-label">
-            {t("userId")}
-            <code>{user.id}</code>
-          </label>
-          <button
-            onClick={() =>
-              void navigator.clipboard
-                .writeText(user.id)
-                .then(() => action.setSuccess("copied"))
-            }
-          >
-            <Copy size={14} />
-            {t("copyId")}
-          </button>
           {own && (
             <label className="button secondary">
               <ImagePlus size={16} />
@@ -269,7 +258,30 @@ export function Profile() {
   );
 }
 function useBatch<T>(path: string) {
-  const result = useData<Batch<T>>(path),
+  const result = useData<Batch<T>>(path, {
+      merge: (current, fresh) => {
+        const key = (item: T) => {
+          const value = item as { id?: string; event_id?: string };
+          return value.id || value.event_id || JSON.stringify(item);
+        };
+        const known = new Set(fresh.items.map(key));
+        const last = fresh.items.length
+          ? current.items.findIndex(
+              (item) => key(item) === key(fresh.items[fresh.items.length - 1]),
+            )
+          : -1;
+        const rest = current.items
+          .slice(last >= 0 ? last + 1 : fresh.items.length)
+          .filter((item) => !known.has(key(item)));
+        return {
+          items: [...fresh.items, ...rest],
+          next_cursor:
+            current.items.length > fresh.items.length
+              ? current.next_cursor
+              : fresh.next_cursor,
+        };
+      },
+    }),
     [moreBusy, setMoreBusy] = useState(false);
   async function more() {
     if (!result.data?.next_cursor) return;
@@ -354,7 +366,7 @@ export function MyReports() {
               <h3>{item.reason || t("report")}</h3>
               <DateText value={item.created_at} />
               <p className="muted">
-                {t("target")}: <code>{item.target_id}</code>
+                <ReportTarget report={item} />
               </p>
               {item.resolution_reason && (
                 <p>
@@ -453,10 +465,14 @@ export function Notifications() {
                     }
                   >
                     {t("comment")}
+                    <ArrowRight size={14} />
                   </Link>
                 )}
               {item.type === "report_resolved" && (
-                <Link to="/reports">{t("myReports")}</Link>
+                <Link className="text-link" to="/reports">
+                  {t("myReports")}
+                  <ArrowRight size={14} />
+                </Link>
               )}
             </div>
             <div className="row">
@@ -493,48 +509,126 @@ export function Notifications() {
     </>
   );
 }
+function PersonAvatar({ user }: { user: User }) {
+  return user.avatar_url ? (
+    <img className="avatar small" src={user.avatar_url} alt="" />
+  ) : (
+    <span className="avatar small">{user.login.slice(0, 1).toUpperCase()}</span>
+  );
+}
 export function People() {
   const { t } = useI18n(),
     { session } = useAuth(),
-    [id, setId] = useState(""),
+    [query, setQuery] = useState(""),
+    [search, setSearch] = useState(""),
     [user, setUser] = useState<User | null>(null),
     [role, setRole] = useState("user"),
-    [confirm, setConfirm] = useState(false);
+    [confirm, setConfirm] = useState(false),
+    [moreBusy, setMoreBusy] = useState(false);
   const action = useAction();
+  useEffect(() => {
+    const timer = window.setTimeout(() => setSearch(query.trim()), 250);
+    return () => window.clearTimeout(timer);
+  }, [query]);
+  const path = "/users?limit=50" + (search ? "&q=" + encodeURIComponent(search) : "");
+  const people = useData<Batch<User>>(path, {
+    merge: (current, fresh) => {
+      const known = new Set(fresh.items.map((item) => item.id));
+      return {
+        items: [
+          ...fresh.items,
+          ...current.items.slice(fresh.items.length).filter((item) => !known.has(item.id)),
+        ],
+        next_cursor:
+          current.items.length > fresh.items.length
+            ? current.next_cursor
+            : fresh.next_cursor,
+      };
+    },
+  });
   const rank = ["user", "moderator", "admin", "superadmin"].indexOf(
     session?.user.role || "user",
   );
+  function pick(value: User) {
+    setUser(value);
+    setRole(value.role);
+    setConfirm(false);
+    action.reset();
+  }
+  function changed(value: User) {
+    setUser(value);
+    people.setData((current) =>
+      current && {
+        ...current,
+        items: current.items.map((item) => (item.id === value.id ? value : item)),
+      },
+    );
+  }
+  async function more() {
+    if (!people.data?.next_cursor) return;
+    setMoreBusy(true);
+    try {
+      const next = await api<Batch<User>>(
+        path + "&after=" + encodeURIComponent(people.data.next_cursor),
+      );
+      people.setData((current) => ({
+        items: [...(current?.items || []), ...next.items],
+        next_cursor: next.next_cursor,
+      }));
+    } catch (error) {
+      window.dispatchEvent(new CustomEvent("lore.error", { detail: error }));
+    } finally {
+      setMoreBusy(false);
+    }
+  }
   return (
     <>
       <PageHeading title="people" description="peopleDescription" />
-      <form
-        className="panel inline-form"
-        onSubmit={prevent(
-          () =>
-            void action.run(async () => {
-              const value = await api<User>("/users/" + id);
-              setUser(value);
-              setRole(value.role);
-              setConfirm(false);
-            }),
-        )}
-      >
-        <Field label="userId">
-          <input value={id} onChange={(e) => setId(e.target.value)} required />
-        </Field>
-        <Submit busy={action.busy}>{t("lookup")}</Submit>
-      </form>
-      <ErrorMessage error={action.error} />
-      <Success message={action.success} />
-      {user && (
+      <div className="people-layout">
+        <div className="panel people-list">
+          <Field label="lookup">
+            <input
+              type="search"
+              value={query}
+              placeholder={t("loginPlaceholder")}
+              onChange={(e) => setQuery(e.target.value)}
+            />
+          </Field>
+          {people.loading && <Loading />}
+          <ErrorMessage error={people.error} retry={people.reload} />
+          {people.data && !people.data.items.length && <Empty text="noUsers" />}
+          <div className="person-rows">
+            {people.data?.items.map((item) => (
+              <button
+                key={item.id}
+                className={"person-row" + (user?.id === item.id ? " active" : "")}
+                onClick={() => pick(item)}
+              >
+                <PersonAvatar user={item} />
+                <span className="person-name">{item.login}</span>
+                {item.banned && <Badge value="banned" />}
+                <Badge value={item.role} />
+              </button>
+            ))}
+          </div>
+          {people.data?.next_cursor && (
+            <button disabled={moreBusy} onClick={() => void more()}>
+              {t("more")}
+            </button>
+          )}
+        </div>
+      {user ? (
         <div className="panel user-management">
           <div className="row">
-            <UserRound size={30} />
-            <h2>{user.login}</h2>
+            <PersonAvatar user={user} />
+            <h2>
+              <Link to={"/profile/" + user.id}>{user.login}</Link>
+            </h2>
             <Badge value={user.role} />
             <Badge value={user.banned ? "banned" : "active"} />
           </div>
-          <code>{user.id}</code>
+          <ErrorMessage error={action.error} />
+          <Success message={action.success} />
           {["user", "moderator", "admin", "superadmin"].indexOf(user.role) >= rank ? (
             <p>{t("target_must_have_lower_role")}</p>
           ) : (
@@ -544,7 +638,7 @@ export function People() {
                   onSubmit={prevent(
                     () =>
                       void action.run(async () => {
-                        setUser(
+                        changed(
                           await api<User>("/users/" + user.id + "/role", "PUT", {
                             role,
                           }),
@@ -584,7 +678,7 @@ export function People() {
                     <button
                       onClick={() =>
                         void action.run(async () => {
-                          setUser(
+                          changed(
                             await api<User>(
                               "/users/" + user.id + "/ban",
                               user.banned ? "DELETE" : "POST",
@@ -607,8 +701,77 @@ export function People() {
             </div>
           )}
         </div>
+      ) : (
+        <div className="panel user-management placeholder">
+          <UserRound size={30} />
+          <p>{t("pickUser")}</p>
+        </div>
       )}
+      </div>
     </>
+  );
+}
+function auditText(item: Audit, key: string) {
+  const value = item.data[key];
+  return value === undefined || value === null || value === "None" || value === ""
+    ? ""
+    : String(value);
+}
+function AuditTarget({ item }: { item: Audit }) {
+  const { t, language } = useI18n(),
+    slug = auditText(item, "node_slug"),
+    title = auditText(item, "title");
+  if (item.action.startsWith("user."))
+    return (
+      <Link className="text-link" to={"/profile/" + item.target}>
+        <UserName id={item.target} />
+      </Link>
+    );
+  if (slug)
+    return (
+      <Link
+        className="text-link"
+        to={"/wiki/" + slug + "/" + (auditText(item, "language") || language)}
+      >
+        {title || slug}
+      </Link>
+    );
+  const proposal = auditText(item, "proposal_id");
+  if (proposal)
+    return (
+      <Link className="text-link" to={"/proposal/" + proposal}>
+        {title || t("proposal")}
+      </Link>
+    );
+  if (item.action.startsWith("report."))
+    return <>{t(auditText(item, "report_type") || "report")}</>;
+  if (item.action.startsWith("comment.")) return <>{t("comment")}</>;
+  return <span className="muted">—</span>;
+}
+const auditFields = ["reason", "status", "role", "report_type", "recipient"];
+function AuditDetails({ item }: { item: Audit }) {
+  const { t } = useI18n();
+  const fields = auditFields.filter((key) => auditText(item, key));
+  if (!fields.length) return null;
+  return (
+    <dl className="audit-details">
+      {fields.map((key) => (
+        <div key={key}>
+          <dt>{t("audit_" + key)}</dt>
+          <dd>
+            {key === "recipient" ? (
+              <Link className="text-link" to={"/profile/" + auditText(item, key)}>
+                <UserName id={auditText(item, key)} />
+              </Link>
+            ) : ["status", "role", "report_type"].includes(key) ? (
+              t(auditText(item, key))
+            ) : (
+              auditText(item, key)
+            )}
+          </dd>
+        </div>
+      ))}
+    </dl>
   );
 }
 export function AuditPage() {
@@ -639,20 +802,17 @@ export function AuditPage() {
                 </td>
                 <td>
                   <Link to={"/profile/" + item.actor_id}>
-                    {item.actor_id.slice(0, 8)}
+                    <UserName id={item.actor_id} />
                   </Link>
                 </td>
                 <td>
                   <span className="event-type">
                     {t("event_" + item.action.replaceAll(".", "_"))}
                   </span>
-                  <details>
-                    <summary>{t("details")}</summary>
-                    <pre>{JSON.stringify(item.data, null, 2)}</pre>
-                  </details>
+                  <AuditDetails item={item} />
                 </td>
                 <td>
-                  <code>{item.target}</code>
+                  <AuditTarget item={item} />
                 </td>
               </tr>
             ))}

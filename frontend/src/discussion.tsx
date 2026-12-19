@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { MessageCircle, Reply, Trash2, Pencil } from "lucide-react";
 import { api } from "./api";
@@ -12,12 +12,15 @@ import {
   prevent,
   Submit,
   useAction,
+  useLive,
+  UserAvatar,
+  UserName,
 } from "./ui";
 import type { Batch, Comment } from "./types";
 export function Discussion({ translation }: { translation: string }) {
   const { t } = useI18n(),
     { session } = useAuth(),
-    [revision, setRevision] = useState(0),
+    [posted, setPosted] = useState<Comment[]>([]),
     [text, setText] = useState("");
   const action = useAction();
   return (
@@ -34,13 +37,13 @@ export function Discussion({ translation }: { translation: string }) {
           onSubmit={prevent(
             () =>
               void action.run(async () => {
-                await api(
+                const created = await api<Comment>(
                   "/translations/" + translation + "/comments",
                   "POST",
                   { text },
                 );
                 setText("");
-                setRevision((x) => x + 1);
+                setPosted((previous) => [...previous, created]);
               }),
           )}
         >
@@ -60,7 +63,7 @@ export function Discussion({ translation }: { translation: string }) {
           {t("signInRequired")}
         </Link>
       )}
-      <CommentBatch translation={translation} revision={revision} />
+      <CommentBatch translation={translation} added={posted} />
     </section>
   );
 }
@@ -68,10 +71,12 @@ function CommentBatch({
   translation,
   parent,
   revision = 0,
+  added = [],
 }: {
   translation: string;
   parent?: string;
   revision?: number;
+  added?: Comment[];
 }) {
   const { t } = useI18n(),
     [items, setItems] = useState<Comment[]>([]),
@@ -96,6 +101,29 @@ function CommentBatch({
   useEffect(() => {
     void load();
   }, [translation, parent, revision]);
+  const syncing = useRef(false);
+  async function sync() {
+    const updated: Comment[] = [];
+    let after: string | null = null;
+    do {
+      const batch: Batch<Comment> = await api<Batch<Comment>>(
+        path + "?limit=3" + (after ? "&after=" + after : ""),
+      );
+      updated.push(...batch.items);
+      after = batch.next_cursor;
+    } while (after && updated.length < items.length);
+    setItems(updated);
+    setCursor(after);
+  }
+  useLive(() => {
+    if (!loaded || action.busy || syncing.current) return;
+    syncing.current = true;
+    void sync()
+      .catch(() => undefined)
+      .finally(() => {
+        syncing.current = false;
+      });
+  });
   return (
     <>
       <ErrorMessage error={action.error} />
@@ -103,28 +131,21 @@ function CommentBatch({
         <Loading />
       ) : (
         <div className="comment-list">
-          {items.map((item) => (
+          {[
+            ...items,
+            ...added.filter((extra) => !items.some((item) => item.id === extra.id)),
+          ].map((item) => (
             <CommentItem
               key={item.id}
               item={item}
-              refresh={async () => {
-                const updated: Comment[] = [];
-                let after: string | null = null;
-                do {
-                  const batch: Batch<Comment> = await api<Batch<Comment>>(
-                    path + "?limit=3" + (after ? "&after=" + after : ""),
-                  );
-                  updated.push(...batch.items);
-                  after = batch.next_cursor;
-                } while (after && updated.length < items.length);
-                setItems(updated);
-                setCursor(after);
-              }}
+              refresh={sync}
             />
           ))}
         </div>
       )}
-      {loaded && !items.length && !parent && <Empty text="noComments" />}
+      {loaded && !items.length && !added.length && !parent && (
+        <Empty text="noComments" />
+      )}
       {cursor && (
         <button
           className="button secondary compact"
@@ -160,13 +181,11 @@ function CommentItem({
       ["moderator", "admin", "superadmin"].includes(session.user.role);
   return (
     <article className="comment-item">
-      <div className="comment-avatar">
-        {item.author_id.slice(0, 1).toUpperCase()}
-      </div>
+      <UserAvatar className="comment-avatar" id={item.author_id} />
       <div className="comment-content">
         <div className="comment-meta">
           <Link to={"/profile/" + item.author_id}>
-            {item.author_id.slice(0, 8)}
+            <UserName id={item.author_id} />
           </Link>
           <DateText value={item.created_at} />
         </div>
@@ -279,7 +298,7 @@ function CommentItem({
             onClick={() => setReplies(!replies)}
           >
             <MessageCircle size={14} />
-            {t("viewReplies")}
+            {t(replies ? "hideReplies" : "viewReplies")}
           </button>
         )}
         {replies && (

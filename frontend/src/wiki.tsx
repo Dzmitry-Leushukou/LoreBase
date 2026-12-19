@@ -29,12 +29,13 @@ import {
   prevent,
   useAction,
   useData,
+  UserName,
 } from "./ui";
 import type { Article, Batch, Diff, Node, Version } from "./types";
 import { Discussion } from "./discussion";
 export function Home() {
-  const { t } = useI18n(),
-    roots = useData<Batch<Node>>("/nodes");
+  const { t, language } = useI18n(),
+    roots = useData<Batch<Node>>("/nodes?lang=" + language);
   return (
     <>
       <section className="home-hero">
@@ -83,7 +84,15 @@ export function Home() {
             <Link
               key={world.id}
               className={"world-card world-" + (index % 3)}
-              to={"/wiki/" + world.slug + "/en"}
+              to={
+                "/wiki/" +
+                world.slug +
+                "/" +
+                (world.available_languages?.includes(language) ||
+                !world.available_languages?.length
+                  ? language
+                  : world.available_languages[0])
+              }
             >
               <div className="world-art" aria-hidden="true">
                 <span className="world-number">
@@ -195,7 +204,7 @@ export function Wiki() {
               <DateText value={article.data.created_at} />
               <span>·</span>
               <Link to={"/profile/" + article.data.author_id}>
-                {t("author")} {article.data.author_id.slice(0, 8)}
+                {t("author")} <UserName id={article.data.author_id} />
               </Link>
             </div>
           )}
@@ -369,6 +378,19 @@ export function History() {
       setFrom(result.items[1]?.id || "");
     });
   }, [slug, lang]);
+  const order = (id: string) => items.findIndex((item) => item.id === id),
+    older = order(from) >= order(to) ? from : to,
+    newer = older === from ? to : from,
+    olderVersion = items.find((item) => item.id === older),
+    newerVersion = items.find((item) => item.id === newer);
+  const compare = useAction();
+  useEffect(() => {
+    setDiff(null);
+    if (!older || !newer || older === newer) return;
+    void compare.run(async () => {
+      setDiff(await api<Diff>("/diff?from=" + older + "&to=" + newer));
+    });
+  }, [older, newer]);
   return (
     <>
       <PageHeading title="history" description="historyDescription" />
@@ -386,7 +408,7 @@ export function History() {
                 <h3>{version.title}</h3>
                 <DateText value={version.created_at} />
                 <Link to={"/profile/" + version.author_id}>
-                  {t("author")} {version.author_id.slice(0, 8)}
+                  {t("author")} <UserName id={version.author_id} />
                 </Link>
               </div>
               <div className="version-picks">
@@ -434,21 +456,38 @@ export function History() {
             {t("more")}
           </button>
         )}
-        <button
-          className="button primary"
-          disabled={action.busy}
-          onClick={() =>
-            void action.run(async () => {
-              if (!from || !to || from === to)
-                throw new ApiError(400, "selectVersions");
-              setDiff(await api<Diff>("/diff?from=" + from + "&to=" + to));
-            })
-          }
-        >
-          {t("compare")}
-        </button>
       </div>
-      {diff && <DiffView value={diff} />}
+      {items.length > 1 && (
+        <div className="panel compare-panel">
+          <div className="compare-head">
+            {[
+              ["olderVersion", olderVersion],
+              ["newerVersion", newerVersion],
+            ].map(([label, version]) =>
+              version && typeof version !== "string" ? (
+                <div className="compare-side" key={label as string}>
+                  <span className="eyebrow">{t(label as string)}</span>
+                  <strong>{version.title}</strong>
+                  <span className="muted">
+                    <DateText value={version.created_at} /> ·{" "}
+                    <UserName id={version.author_id} />
+                  </span>
+                </div>
+              ) : null,
+            )}
+          </div>
+          {older === newer ? (
+            <p className="muted">{t("sameVersion")}</p>
+          ) : compare.busy && !diff ? (
+            <Loading />
+          ) : (
+            <>
+              <ErrorMessage error={compare.error} />
+              {diff && <DiffView value={diff} />}
+            </>
+          )}
+        </div>
+      )}
     </>
   );
 }
@@ -458,26 +497,47 @@ interface SearchResult {
   language: string;
   excerpt: string;
 }
+export function plainExcerpt(text: string) {
+  return text
+    .replace(/!\[[^\]]*\]\([^)]*\)/g, "")
+    .replace(/\[([^\]]*)\]\([^)]*\)/g, "$1")
+    .replace(/^\s*#{1,6}\s*/gm, "")
+    .replace(/(\*\*|__|`)/g, "")
+    .replace(/^\s*[>*-]\s+/gm, "")
+    .replace(/\[\[|\]\]/g, "")
+    .replace(/(?:[a-z0-9-]|«\/?HL»)+\|(?=\S)/g, "")
+    .replace(/(\s*\|\s*)+/g, " · ")
+    .replace(/\s+/g, " ")
+    .replace(/^· |· $/g, "")
+    .trim();
+}
 export function SearchPage() {
   const { t } = useI18n(),
     [params, setParams] = useSearchParams();
+  const requested = params.get("lang") || "";
   const [q, setQ] = useState(params.get("q") || ""),
-    [language, setLanguage] = useState(params.get("lang") || "en"),
+    [language, setLanguage] = useState(requested),
     [branch, setBranch] = useState(params.get("branch") || "");
   const offset = Number(params.get("offset") || 0);
-  const results = useData<Batch<SearchResult>>("/search?" + params.toString());
+  const query = new URLSearchParams(params);
+  if (!requested) query.delete("lang");
+  const results = useData<Batch<SearchResult>>("/search?" + query.toString());
   useEffect(() => {
     setQ(params.get("q") || "");
-    setLanguage(params.get("lang") || "en");
+    setLanguage(requested);
     setBranch(params.get("branch") || "");
-  }, [params]);
+  }, [params, requested]);
   return (
     <>
       <PageHeading title="searchHeading" description="searchDescription" />
       <form
         className="panel search-form"
         onSubmit={prevent(() =>
-          setParams({ q, lang: language, ...(branch ? { branch } : {}) }),
+          setParams({
+            q,
+            ...(language ? { lang: language } : {}),
+            ...(branch ? { branch } : {}),
+          }),
         )}
       >
         <Field label="query">
@@ -504,6 +564,7 @@ export function SearchPage() {
             value={language}
             onChange={(e) => setLanguage(e.target.value)}
           >
+            <option value="">{t("allLanguages")}</option>
             <option value="en">{t("en")}</option>
             <option value="ru">{t("ru")}</option>
           </select>
@@ -529,7 +590,7 @@ export function SearchPage() {
               <ArrowUpRight size={20} />
             </h2>
             <p>
-              {item.excerpt
+              {plainExcerpt(item.excerpt)
                 .split(/(«HL».*?«\/HL»)/g)
                 .map((part, index) =>
                   part.startsWith("«HL»") ? (

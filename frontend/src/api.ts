@@ -128,7 +128,12 @@ export async function api<T = unknown>(
     return api<T>(path, method, body, false);
   }
   try {
-    return await decode(response);
+    const value = (await decode(response)) as T;
+    if (method !== "GET")
+      window.setTimeout(() =>
+        window.dispatchEvent(new CustomEvent("lore.refresh")),
+      );
+    return value;
   } catch (error) {
     if (error instanceof ApiError && error.code === "user_banned") {
       setSession(null);

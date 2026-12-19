@@ -183,9 +183,17 @@ export function App() {
                   {unread > 0 && <span className="unread-dot" />}
                 </Link>
                 <Link className="user-chip" to="/account">
-                  <span className="avatar small">
-                    {session.user.login.slice(0, 1).toUpperCase()}
-                  </span>
+                  {session.user.avatar_url ? (
+                    <img
+                      className="avatar small"
+                      src={session.user.avatar_url}
+                      alt=""
+                    />
+                  ) : (
+                    <span className="avatar small">
+                      {session.user.login.slice(0, 1).toUpperCase()}
+                    </span>
+                  )}
                   <span>{session.user.login}</span>
                 </Link>
               </>

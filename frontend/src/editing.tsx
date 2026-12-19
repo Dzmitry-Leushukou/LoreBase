@@ -29,12 +29,14 @@ import {
   Loading,
   Markdown,
   NodePicker,
+  ReportTarget,
   PageHeading,
   prevent,
   Submit,
   Success,
   useAction,
   useData,
+  UserName,
 } from "./ui";
 import type { Article, Node, Proposal, Report } from "./types";
 interface Attachment {
@@ -111,9 +113,11 @@ export function Editor() {
       type === "text_change"
         ? "/nodes/" + nodeSlug + "/translations/" + initialLanguage
         : null,
+      { live: false },
     ),
     node = useData<Node>(
       ["move", "new_translation"].includes(type) ? "/nodes/" + nodeSlug : null,
+      { live: false },
     );
   useEffect(() => {
     if (current.data) {
@@ -479,7 +483,9 @@ export function ProposalContent({ value }: { value: Proposal }) {
         <Badge value={value.type} />
         <Badge value={value.status} />
         <DateText value={value.created_at} />
-        <Link to={"/profile/" + value.author_id}>{t("author")}</Link>
+        <Link to={"/profile/" + value.author_id}>
+          {t("author")} <UserName id={value.author_id} />
+        </Link>
       </div>
       <h2>{value.title || value.node_slug || value.slug || t("proposal")}</h2>
       {value.node_slug && (
@@ -749,6 +755,7 @@ export function Moderation() {
           onClick={() => {
             setTab("proposals");
             setEmpty(false);
+            action.reset();
           }}
         >
           {t("proposalQueue")}
@@ -758,6 +765,7 @@ export function Moderation() {
           onClick={() => {
             setTab("reports");
             setEmpty(false);
+            action.reset();
           }}
         >
           {t("reportQueue")}
@@ -793,28 +801,15 @@ export function Moderation() {
                 </div>
                 <h2>{report.reason || t("report")}</h2>
                 <p>
-                  {t("target")}: <code>{report.target_id}</code>
+                  <ReportTarget report={report} />
                 </p>
                 {report.target_details?.text && (
                   <blockquote>{report.target_details.text}</blockquote>
                 )}
                 {report.target_details?.deleted && <p>{t("deletedComment")}</p>}
-                {(report.target_details?.slug ||
-                  report.target_details?.article) && (
-                  <Link
-                    className="button secondary compact"
-                    to={
-                      "/wiki/" +
-                      (report.target_details.slug ||
-                        report.target_details.article?.slug) +
-                      "/" +
-                      (report.target_details.article?.language || "en")
-                    }
-                  >
-                    {t("read")}
-                  </Link>
-                )}
-                <Link to={"/profile/" + report.reporter_id}>{t("author")}</Link>
+                <Link className="text-link" to={"/profile/" + report.reporter_id}>
+                  {t("reporter")} <UserName id={report.reporter_id} />
+                </Link>
               </>
             )
           )}

@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { ReactNode, FormEvent } from "react";
 import { Link } from "react-router-dom";
 import ReactMarkdown from "react-markdown";
@@ -13,12 +13,61 @@ import {
 import { api, ApiError } from "./api";
 import { useI18n } from "./i18n";
 import { parseDate } from "./date";
-import type { Batch, Diff, Line, Node } from "./types";
-export function useData<T>(path: string | null) {
+import type { Batch, Diff, Line, Node, Report, User } from "./types";
+const liveInterval = 30000;
+export function useLive(callback: () => void, enabled = true) {
+  const latest = useRef(callback);
+  latest.current = callback;
+  useEffect(() => {
+    if (!enabled) return;
+    const run = () => {
+      if (document.visibilityState === "visible") latest.current();
+    };
+    const timer = window.setInterval(run, liveInterval);
+    window.addEventListener("focus", run);
+    document.addEventListener("visibilitychange", run);
+    window.addEventListener("lore.refresh", run);
+    window.addEventListener("lore.notification", run);
+    return () => {
+      window.clearInterval(timer);
+      window.removeEventListener("focus", run);
+      document.removeEventListener("visibilitychange", run);
+      window.removeEventListener("lore.refresh", run);
+      window.removeEventListener("lore.notification", run);
+    };
+  }, [enabled]);
+}
+export function useData<T>(
+  path: string | null,
+  {
+    live = true,
+    merge,
+  }: { live?: boolean; merge?: (current: T, fresh: T) => T } = {},
+) {
   const [data, setData] = useState<T | null>(null),
     [error, setError] = useState<unknown>(null),
     [loading, setLoading] = useState(true),
     [revision, setRevision] = useState(0);
+  const syncing = useRef(false),
+    snapshot = useRef<string | null>(null);
+  useLive(() => {
+    if (!path || syncing.current || loading) return;
+    syncing.current = true;
+    api<T>(path)
+      .then((fresh) => {
+        const text = JSON.stringify(fresh);
+        if (text === snapshot.current) return;
+        snapshot.current = text;
+        setError(null);
+        setData((current) =>
+          current !== null && merge ? merge(current, fresh) : fresh,
+        );
+      })
+      .catch(() => undefined)
+      .finally(() => {
+        syncing.current = false;
+      });
+  }, live && !!path);
   useEffect(() => {
     let active = true;
     setLoading(true);
@@ -30,6 +79,7 @@ export function useData<T>(path: string | null) {
     }
     api<T>(path)
       .then((value) => {
+        snapshot.current = JSON.stringify(value);
         if (active) setData(value);
       })
       .catch((value) => {
@@ -50,6 +100,47 @@ export function useData<T>(path: string | null) {
     setData,
   };
 }
+const users = new Map<string, Promise<User | null>>();
+const userIdPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+function loadUser(id: string) {
+  let request = users.get(id);
+  if (!request) {
+    request = api<User>("/users/" + id).catch(() => {
+      users.delete(id);
+      return null;
+    });
+    users.set(id, request);
+  }
+  return request;
+}
+function usePublicUser(id: string) {
+  const [user, setUser] = useState<User | null>(null);
+  useEffect(() => {
+    let active = true;
+    setUser(null);
+    if (userIdPattern.test(id))
+      void loadUser(id).then((value) => {
+        if (active) setUser(value);
+      });
+    return () => {
+      active = false;
+    };
+  }, [id]);
+  return user;
+}
+export function UserName({ id }: { id: string }) {
+  const user = usePublicUser(id);
+  return <>{user?.login || id.slice(0, 8)}</>;
+}
+export function UserAvatar({ id, className }: { id: string; className: string }) {
+  const user = usePublicUser(id);
+  const name = user?.login || id;
+  return user?.avatar_url ? (
+    <img className={className} src={user.avatar_url} alt="" />
+  ) : (
+    <div className={className}>{name.slice(0, 1).toUpperCase()}</div>
+  );
+}
 export function useAction() {
   const [busy, setBusy] = useState(false),
     [error, setError] = useState<unknown>(null),
@@ -67,7 +158,11 @@ export function useAction() {
       setBusy(false);
     }
   }
-  return { busy, error, success, setSuccess, run };
+  function reset() {
+    setError(null);
+    setSuccess("");
+  }
+  return { busy, error, success, setSuccess, run, reset };
 }
 export function Loading() {
   const { t } = useI18n();
@@ -202,26 +297,197 @@ export function Markdown({
     </div>
   );
 }
+export function ReportTarget({ report }: { report: Report }) {
+  const { t, language } = useI18n(),
+    details = report.target_details;
+  if (details?.article)
+    return (
+      <>
+        {t("commentIn")}{" "}
+        <Link
+          className="text-link"
+          to={"/wiki/" + details.article.slug + "/" + details.article.language}
+        >
+          {details.article.title || details.article.slug}
+        </Link>
+      </>
+    );
+  if (details?.slug)
+    return (
+      <>
+        {t("targetArticle")}{" "}
+        <Link className="text-link" to={"/wiki/" + details.slug + "/" + language}>
+          {details.title || details.slug}
+        </Link>
+      </>
+    );
+  return <>{t("targetGone")}</>;
+}
+type Piece = { text: string; changed: boolean };
+function tokens(text: string) {
+  return text.match(/\s+|[\p{L}\p{N}_]+|[^\s\p{L}\p{N}_]/gu) || [];
+}
+function pieces(list: string[], keep: boolean[]) {
+  const result: Piece[] = [];
+  list.forEach((text, index) => {
+    const changed = !keep[index] && text.trim() !== "";
+    const last = result[result.length - 1];
+    if (last && last.changed === changed) last.text += text;
+    else result.push({ text, changed });
+  });
+  return result;
+}
+export function wordDiff(before: string, after: string): [Piece[], Piece[]] | null {
+  const a = tokens(before),
+    b = tokens(after);
+  if (!a.length || !b.length || a.length * b.length > 400000) return null;
+  const width = b.length + 1,
+    table = new Int32Array((a.length + 1) * width);
+  for (let i = a.length - 1; i >= 0; i--)
+    for (let j = b.length - 1; j >= 0; j--)
+      table[i * width + j] =
+        a[i] === b[j]
+          ? table[(i + 1) * width + j + 1] + 1
+          : Math.max(table[(i + 1) * width + j], table[i * width + j + 1]);
+  const keepA = new Array<boolean>(a.length).fill(false),
+    keepB = new Array<boolean>(b.length).fill(false);
+  let i = 0,
+    j = 0,
+    same = 0;
+  while (i < a.length && j < b.length) {
+    if (a[i] === b[j]) {
+      keepA[i] = keepB[j] = true;
+      if (a[i].trim()) same++;
+      i++;
+      j++;
+    } else if (table[(i + 1) * width + j] >= table[i * width + j + 1]) i++;
+    else j++;
+  }
+  const words = Math.max(
+    a.filter((x) => x.trim()).length,
+    b.filter((x) => x.trim()).length,
+  );
+  if (same / words < 0.35) return null;
+  return [pieces(a, keepA), pieces(b, keepB)];
+}
+type Row =
+  | { kind: "line"; operation: string; text: string; pieces?: Piece[] }
+  | { kind: "gap"; id: number; count: number };
+function rows(lines: Line[], open: Set<number>): Row[] {
+  const clean = lines.map((line) => ({
+    operation: line.operation,
+    text: line.text.replace(/\r?\n$/, ""),
+  }));
+  const marked: Row[] = [];
+  for (let index = 0; index < clean.length; ) {
+    if (clean[index].operation !== "delete") {
+      marked.push({ kind: "line", ...clean[index] });
+      index++;
+      continue;
+    }
+    let end = index;
+    while (end < clean.length && clean[end].operation === "delete") end++;
+    let stop = end;
+    while (stop < clean.length && clean[stop].operation === "insert") stop++;
+    const removed = clean.slice(index, end),
+      added = clean.slice(end, stop);
+    const pairs = removed.map((line, k) =>
+      added[k] && line.text.trim() && added[k].text.trim()
+        ? wordDiff(line.text, added[k].text)
+        : null,
+    );
+    removed.forEach((line, k) =>
+      marked.push({ kind: "line", ...line, pieces: pairs[k]?.[0] }),
+    );
+    added.forEach((line, k) =>
+      marked.push({ kind: "line", ...line, pieces: pairs[k]?.[1] }),
+    );
+    index = stop;
+  }
+  const context = 3,
+    result: Row[] = [];
+  for (let index = 0; index < marked.length; ) {
+    const row = marked[index];
+    if (row.kind !== "line" || row.operation !== "equal") {
+      result.push(row);
+      index++;
+      continue;
+    }
+    let end = index;
+    while (
+      end < marked.length &&
+      (marked[end] as { operation?: string }).operation === "equal"
+    )
+      end++;
+    const head = index === 0 ? 0 : context,
+      tail = end === marked.length ? 0 : context;
+    if (end - index > head + tail + 2 && !open.has(index)) {
+      result.push(...marked.slice(index, index + head));
+      result.push({ kind: "gap", id: index, count: end - index - head - tail });
+      result.push(...marked.slice(end - tail, end));
+    } else result.push(...marked.slice(index, end));
+    index = end;
+  }
+  return result;
+}
 export function DiffView({ value }: { value: Diff | Line[] }) {
-  const { t } = useI18n();
-  const lines = Array.isArray(value) ? value : value.lines;
+  const { t } = useI18n(),
+    [open, setOpen] = useState<Set<number>>(new Set());
+  const lines = (Array.isArray(value) ? value : value.lines) || [];
+  useEffect(() => setOpen(new Set()), [value]);
+  const added = lines.filter((line) => line.operation === "insert").length,
+    removed = lines.filter((line) => line.operation === "delete").length;
+  if (!added && !removed)
+    return (
+      <div className="diff" aria-label={t("diff")}>
+        <Empty text="noChanges" />
+      </div>
+    );
   return (
     <div className="diff" aria-label={t("diff")}>
-      {lines?.length ? (
-        lines.map((line, index) => (
-          <div key={index} className={"diff-line " + line.operation}>
-            <span aria-label={t(line.operation)}>
-              {line.operation === "insert"
+      <div className="diff-summary">
+        <span className="diff-count insert">+{added}</span>
+        <span className="diff-count delete">−{removed}</span>
+        {t("changesSummary")
+          .replace("{added}", String(added))
+          .replace("{removed}", String(removed))}
+        {open.size > 0 && (
+          <button className="diff-toggle" onClick={() => setOpen(new Set())}>
+            {t("hideUnchanged")}
+          </button>
+        )}
+      </div>
+      {rows(lines, open).map((row, index) =>
+        row.kind === "gap" ? (
+          <button
+            key={"gap" + row.id}
+            className="diff-gap"
+            onClick={() => setOpen(new Set([...open, row.id]))}
+          >
+            {t("showUnchanged").replace("{count}", String(row.count))}
+          </button>
+        ) : (
+          <div key={index} className={"diff-line " + row.operation}>
+            <span aria-label={t(row.operation)}>
+              {row.operation === "insert"
                 ? "+"
-                : line.operation === "delete"
+                : row.operation === "delete"
                   ? "−"
                   : " "}
             </span>
-            <code>{line.text || " "}</code>
+            <code>
+              {row.pieces
+                ? row.pieces.map((piece, k) =>
+                    piece.changed ? (
+                      <mark key={k}>{piece.text}</mark>
+                    ) : (
+                      <span key={k}>{piece.text}</span>
+                    ),
+                  )
+                : row.text || " "}
+            </code>
           </div>
-        ))
-      ) : (
-        <Empty text="noChanges" />
+        ),
       )}
     </div>
   );
