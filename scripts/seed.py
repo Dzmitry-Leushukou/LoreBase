@@ -2,14 +2,36 @@ import argparse
 import json
 import os
 from pathlib import Path
+import sys
+import time
 import urllib.error
 import urllib.request
 
-CONFIG = dict(line.split('=', 1) for line in (Path(__file__).resolve().parents[1] / '.env').read_text().splitlines() if line and not line.startswith('#'))
-BASE_URL = os.environ.get('LORE_API_URL', 'http://127.0.0.1:' + CONFIG['GATEWAY_PORT'])
+ROOT = Path(__file__).resolve().parents[1]
+CONFIG = {}
+BASE_URL = ''
 
 
-def api(method, path, body=None, token=None):
+def load_config():
+    path = ROOT / '.env'
+    if not path.is_file():
+        raise RuntimeError('Create .env from .env.example and configure it before seeding.')
+    values = {}
+    for line in path.read_text(encoding='utf-8-sig').splitlines():
+        line = line.strip()
+        if not line or line.startswith('#') or '=' not in line:
+            continue
+        key, value = line.split('=', 1)
+        values[key.strip()] = value.strip().strip('\"\'')
+    required = ('GATEWAY_PORT', 'SUPERADMIN_LOGIN', 'SUPERADMIN_PASSWORD', 'DEMO_PASSWORD')
+    for key in required:
+        values[key] = os.environ.get(key, values.get(key, ''))
+        if not values[key]:
+            raise RuntimeError('Missing setting in .env: ' + key)
+    return values
+
+
+def api(method, path, body=None, token=None, _rate_retry=True):
     headers = {'Content-Type': 'application/json'}
     if token:
         headers['Authorization'] = 'Bearer ' + token
@@ -23,7 +45,18 @@ def api(method, path, body=None, token=None):
         data = error.read()
         status = error.code
         error.close()
-        return status, json.loads(data)
+        try:
+            result = json.loads(data)
+        except ValueError:
+            result = {'error': data.decode(errors='replace')[:200]}
+        if status == 429 and isinstance(result, dict) and result.get('error') == 'rate_limit_exceeded' and _rate_retry:
+            delay = min(60, max(1, int(error.headers.get('Retry-After', '60'))))
+            print('API request limit reached; continuing in ' + str(delay) + ' seconds...', file=sys.stderr)
+            time.sleep(delay)
+            return api(method, path, body, token, _rate_retry=False)
+        return status, result
+    except urllib.error.URLError as error:
+        raise RuntimeError('API unavailable at ' + BASE_URL + '. Start the project with docker compose up -d --build --wait.') from error
 
 
 def checked(method, path, body=None, token=None, expected=200):
@@ -63,8 +96,8 @@ def ensure_users():
 def submit_and_approve(payload, author_token, moderator_token):
     proposal = checked('POST', '/proposals', payload, author_token, expected=201)
     leased = checked('POST', '/moderation/proposals/next', {}, moderator_token)
-    if leased['id'] != proposal['id']:
-        raise RuntimeError('Another proposal is ahead of the demo seed in the moderation queue: ' + leased['id'])
+    if not leased or leased['id'] != proposal['id']:
+        raise RuntimeError('Cannot review demo proposal ' + proposal['id'] + '. Finish existing moderation items, then rerun the seed.')
     resolved = checked('POST', '/moderation/proposals/' + proposal['id'] + '/approve', {}, moderator_token)
     if resolved['status'] != 'approved':
         raise RuntimeError('Demo proposal was not approved: ' + str(resolved))
@@ -95,6 +128,8 @@ def seed_articles(users):
             if status != 404:
                 raise RuntimeError('Cannot inspect demo article: ' + str(existing))
             node_status, node = api('GET', '/nodes/' + slug)
+            if node_status not in (200, 404):
+                raise RuntimeError('Cannot inspect demo node: ' + str(node))
             payload = {'language': language, 'title': heading, 'markdown': '# ' + heading + '\n\n' + markdown + '\n'}
             if node_status == 200:
                 payload.update({'type': 'new_translation', 'node_id': node['id']})
@@ -103,23 +138,38 @@ def seed_articles(users):
                 if parent:
                     payload['parent_id'] = checked('GET', '/nodes/' + parent)['id']
             submit_and_approve(payload, users['user']['access_token'], users['moderator']['access_token'])
-            if slug in ('geralt-of-rivia', 'rampart') and language == 'en':
-                current = checked('GET', '/nodes/' + slug + '/translations/en')
-                update = {'type': 'text_change', 'translation_id': current['translation_id'], 'base_version_id': current['id'], 'markdown': current['markdown'] + '\n## Field notes\n\nCommunity researchers continue to improve this article.\n'}
-                submit_and_approve(update, users['user']['access_token'], users['moderator']['access_token'])
+            seed_history(users, slug, language, checked('GET', '/nodes/' + slug + '/translations/' + language))
             created += 1
     return created
 
 
+def seed_history(users, slug, language, current):
+    if slug not in ('geralt-of-rivia', 'rampart'):
+        return
+    heading, note = ('Field notes', 'Community researchers continue to improve this article.') if language == 'en' else ('Заметки исследователей', 'Участники сообщества уточняют сведения и дополняют эту статью.')
+    if '## ' + heading in current['markdown']:
+        return
+    update = {'type': 'text_change', 'translation_id': current['translation_id'], 'base_version_id': current['id'], 'markdown': current['markdown'] + '\n## ' + heading + '\n\n' + note + '\n'}
+    submit_and_approve(update, users['user']['access_token'], users['moderator']['access_token'])
+
+
+def own_items(path, token):
+    while True:
+        batch = checked('GET', path, token=token)
+        yield from batch['items']
+        if not batch.get('next_cursor'):
+            return
+        path = path.split('&before=', 1)[0] + '&before=' + batch['next_cursor']
+
+
 def seed_pending(users):
     marker = 'A field report awaiting community review.'
-    own = checked('GET', '/users/me/edits?limit=100', token=users['user']['access_token'])['items']
+    own = own_items('/users/me/edits?limit=100', users['user']['access_token'])
     for item in own:
         if item['status'] == 'pending' and marker in (item.get('new_text') or ''):
             return item['id']
     current = checked('GET', '/nodes/geralt-of-rivia/translations/en')
-    addition = marker if marker not in current['markdown'] else 'A newly submitted note awaits source verification.'
-    proposal = checked('POST', '/proposals', {'type': 'text_change', 'translation_id': current['translation_id'], 'base_version_id': current['id'], 'markdown': current['markdown'] + '\n' + addition + '\n'}, users['user']['access_token'], expected=201)
+    proposal = checked('POST', '/proposals', {'type': 'text_change', 'translation_id': current['translation_id'], 'base_version_id': current['id'], 'markdown': current['markdown'] + '\n' + marker + '\n'}, users['user']['access_token'], expected=201)
     return proposal['id']
 
 
@@ -147,30 +197,64 @@ def seed_discussion(users, pending_reports):
         text = 'Field note ' + str(index + 1) + ': the books add more context to the games.'
         if not any(item.get('text') == text for item in top):
             checked('POST', path, {'text': text}, token, 201)
-    reports = checked('GET', '/reports/me?limit=100', token=token)['items']
+    seed_russian_discussion(users)
+    reports = own_items('/reports/me?limit=100', token)
     reason = 'Please review this source citation.' if pending_reports else 'Please verify the chronology against the short stories.'
-    report = next((item for item in reports if item['reason'] == reason), None)
+    report = next((item for item in reports if item['reason'] == reason and (not pending_reports or item['status'] in ('new', 'in_progress'))), None)
     if not report:
         report = checked('POST', '/reports', {'type': 'article', 'target_id': article['node_id'], 'reason': reason}, token, 201)
         if not pending_reports:
             leased = checked('POST', '/moderation/reports/next', {}, reviewer)
-            if leased['id'] != report['id']:
+            if not leased or leased['id'] != report['id']:
                 raise RuntimeError('Unexpected report ahead of demo seed')
             checked('POST', '/moderation/reports/' + report['id'] + '/resolve', {'accepted': False, 'reason': 'The chronology has been verified.'}, reviewer)
+    return report['id']
+
+
+def seed_russian_discussion(users):
+    article = checked('GET', '/nodes/geralt-of-rivia/translations/ru')
+    path = '/translations/' + article['translation_id'] + '/comments'
+    text = 'С какой книги лучше начать знакомство с Геральтом?'
+    top = checked('GET', path + '?limit=100')['items']
+    parent = next((item for item in top if item.get('text') == text), None)
+    if not parent:
+        parent = checked('POST', path, {'text': text}, users['user']['access_token'], 201)
+    replies = checked('GET', '/comments/' + parent['id'] + '/replies?limit=100')['items']
+    for text, account in [('Советую «Последнее желание»: рассказы постепенно знакомят с миром.', 'moderator'), ('Добавлю ссылки на рассказы в следующей правке статьи.', 'user')]:
+        if not any(item.get('text') == text for item in replies):
+            checked('POST', path, {'text': text, 'parent_id': parent['id']}, users[account]['access_token'], 201)
 
 
 def main():
-    parser = argparse.ArgumentParser()
-    parser.add_argument('--users-only', action='store_true')
-    parser.add_argument('--published-only', action='store_true')
+    global CONFIG, BASE_URL
+    parser = argparse.ArgumentParser(description='Prepare LoreBase demo accounts, articles, discussions and moderation items through the API.')
+    parser.add_argument('--users-only', action='store_true', help='Prepare demo accounts only.')
+    parser.add_argument('--published-only', action='store_true', help='Do not create pending demo proposals or reports (used by API tests).')
+    parser.add_argument('--heroes5', action='store_true', help='Also publish the bundled Heroes V articles and illustrations.')
+    parser.add_argument('--showcase', action='store_true', help='Also publish the extended demo: more articles, versions, images, avatars, discussions, reports and pending items.')
     options = parser.parse_args()
+    CONFIG = load_config()
+    BASE_URL = os.environ.get('LORE_API_URL', 'http://127.0.0.1:' + CONFIG['GATEWAY_PORT']).rstrip('/')
+    for service in ('user-service', 'article-service', 'comment-service', 'report-service', 'notification-service'):
+        checked('GET', '/services/' + service + '/health')
     users = ensure_users()
     count = 0 if options.users_only else seed_articles(users)
-    if not options.users_only:
-        seed_discussion(users, not options.published_only)
+    heroes = None
+    if options.heroes5 and not options.users_only:
+        import seed_heroes5
+        heroes = seed_heroes5.populate(sys.modules[__name__], users)
+    showcase = None
+    if options.showcase and not options.users_only:
+        import seed_showcase
+        showcase = seed_showcase.populate(sys.modules[__name__], users)
+    report = None if options.users_only else seed_discussion(users, not options.published_only)
     pending = None if options.users_only or options.published_only else seed_pending(users)
-    print(json.dumps({'pending_proposal': pending, 'users': {role: session['user']['login'] for role, session in users.items()}, 'created_translations': count}, ensure_ascii=False))
+    print(json.dumps({'pending_proposal': pending, 'demo_report': report, 'heroes5': heroes, 'showcase': showcase, 'users': {role: session['user']['login'] for role, session in users.items()}, 'created_translations': count}, ensure_ascii=False))
 
 
 if __name__ == '__main__':
-    main()
+    try:
+        main()
+    except (RuntimeError, OSError, ValueError) as error:
+        print('Demo seed failed: ' + str(error), file=sys.stderr)
+        sys.exit(1)
