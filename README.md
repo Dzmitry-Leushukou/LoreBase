@@ -27,6 +27,8 @@ Services talk over HTTP through the gateway and exchange events through RabbitMQ
 
 Storage: PostgreSQL (each service has its own schema and database role), Redis, MinIO for images and avatars. Schemas live in `infra/postgres/*.sql` and are applied once, when the Postgres volume is created.
 
+Database access is plain SQL only: every query is written by hand and sent with `execSqlSync` and positional parameters (`$1`, `$2`, ...). There is no ORM, no mappers and no generated models. Node moves and deletion run as stored procedures in the schema files.
+
 ### Roles
 
 `user` → `moderator` → `admin` → `superadmin`. Permissions are granted to roles through `role_permissions`. For example `content.moderate`, `reports.moderate` and `users.ban` start at moderator, and `roles.manage` starts at admin. The owner account is created from `SUPERADMIN_LOGIN` and `SUPERADMIN_PASSWORD`.

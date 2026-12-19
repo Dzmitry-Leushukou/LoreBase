@@ -27,6 +27,8 @@
 
 Хранилища: PostgreSQL (у каждого сервиса своя схема и своя роль БД), Redis, MinIO для изображений и аватаров. Схемы лежат в `infra/postgres/*.sql` и применяются один раз при создании тома Postgres.
 
+К базе ходим только чистым SQL: каждый запрос написан руками и отправляется через `execSqlSync` с позиционными параметрами (`$1`, `$2`, ...). Никакой ORM, мапперов и сгенерированных моделей нет. Перенос и удаление узлов сделаны хранимыми процедурами в файлах схем.
+
 ### Роли
 
 `user` → `moderator` → `admin` → `superadmin`. Права выдаются ролям таблицей `role_permissions`: например `content.moderate`, `reports.moderate` и `users.ban` — с роли moderator, `roles.manage` — с admin. Владелец создаётся из `SUPERADMIN_LOGIN` и `SUPERADMIN_PASSWORD`.
