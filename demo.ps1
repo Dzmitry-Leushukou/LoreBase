@@ -19,7 +19,7 @@ try {
     }
 
     Write-Host "Preparing demo data..."
-    $result = & $python.Source scripts/seed.py --heroes5 --showcase
+    $result = & $python.Source scripts/seed.py --heroes5 --showcase --folklore
     if ($LASTEXITCODE -ne 0) { throw "Demo seed failed with exit code $LASTEXITCODE." }
     $summary = $result | ConvertFrom-Json
     $port = "3000"
@@ -35,7 +35,7 @@ try {
     Write-Host "Heroes V: http://localhost:$port/wiki/heroes-v/ru"
     Write-Host "Wood Elves: http://localhost:$port/wiki/light-elves/ru"
     Write-Host "Ashen Archipelago: http://localhost:$port/wiki/ashen-archipelago/ru"
-    Write-Host "Accounts: anna_lebedeva (user) / mark_holloway (moderator) / elena_voss (admin) / nina_brandt / pavel_orlov / liam_reyes / sofia_marin"
+    Write-Host "Accounts: anna_lebedeva (user) / mark_holloway (moderator) / elena_voss (admin) / nina_brandt / pavel_orlov / liam_reyes / sofia_marin / james_whitlock / darya_volkova / irina_belova / tom_ashford"
     Write-Host "Password: DEMO_PASSWORD from .env"
     Write-Host "Pending proposal: $($summary.pending_proposal)"
     Write-Host "Demo report: $($summary.demo_report)"

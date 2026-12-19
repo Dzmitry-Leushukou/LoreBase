@@ -57,18 +57,18 @@ Without demo data: `docker compose up -d --build --wait`.
 
 ### Demo data
 
-`scripts/seed.py` fills the wiki through the public API, so every change goes through proposals and moderation, and produces history, notifications and audit entries. Re-running it adds only what is missing and never wipes the database. If the stack is already up, run it directly: `python scripts/seed.py --heroes5 --showcase`.
+`scripts/seed.py` fills the wiki through the public API, so every change goes through proposals and moderation, and produces history, notifications and audit entries. Re-running it adds only what is missing and never wipes the database. If the stack is already up, run it directly: `python scripts/seed.py --heroes5 --showcase --folklore`.
 
 | Login | Role | Password |
 |---|---|---|
 | `anna_lebedeva` | user | `DEMO_PASSWORD` |
 | `mark_holloway` | moderator | `DEMO_PASSWORD` |
 | `elena_voss` | admin | `DEMO_PASSWORD` |
-| `nina_brandt`, `pavel_orlov`, `liam_reyes`, `sofia_marin` | user, demo authors | `DEMO_PASSWORD` |
+| `nina_brandt`, `pavel_orlov`, `liam_reyes`, `sofia_marin`, `james_whitlock`, `darya_volkova`, `irina_belova`, `tom_ashford` | user, demo authors | `DEMO_PASSWORD` |
 | `gold_seller_77` | banned user | sign-in is refused |
 | `SUPERADMIN_LOGIN` | superadmin | `SUPERADMIN_PASSWORD` |
 
-Flags: `--users-only` creates only the accounts, `--published-only` skips the pending proposal and report (used by the API tests), `--heroes5` adds the Heroes V section with images, `--showcase` adds the extended demo: The Witcher branch and the original Ashen Archipelago world with illustrations and section backgrounds, version history, a move, an approved deletion, rejected and outdated proposals, avatars, threaded discussions with an edited and a deleted comment, resolved and open reports, and pending proposals in the moderation queue. The texts and pictures live in `scripts/demo/`. `LORE_API_URL` points the script at another API address.
+Flags: `--users-only` creates only the accounts, `--published-only` skips the pending proposal and report (used by the API tests), `--heroes5` adds the Heroes V section with images in English and Russian, `--folklore` adds the bilingual Slavic Folk Tales universe illustrated with public-domain paintings by Vasnetsov, Bilibin, Repin and others (sources in `scripts/demo/folklore/CREDITS.md`), `--showcase` adds the extended demo: The Witcher branch and the original Ashen Archipelago world with illustrations and section backgrounds, version history, a move, an approved deletion, rejected and outdated proposals, avatars, threaded discussions with an edited and a deleted comment, resolved and open reports, and pending proposals in the moderation queue. The texts and pictures live in `scripts/demo/`. `LORE_API_URL` points the script at another API address.
 
 The moderation queue hands out only the next item, so a first seed needs an empty queue. The edit limit (20 per day per author by default) still applies.
 

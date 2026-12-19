@@ -23,12 +23,28 @@ ARTICLES = [
     ("heroes-v-combat", "heroes-v", "Герои, развитие и тактический бой"),
     ("findan", "light-elves", "Файдан — поэт и защитник Ироллана"),
 ]
+ENGLISH = {
+    "heroes-v": "Heroes of Might and Magic V",
+    "heroes-v-factions": "Factions of Heroes V",
+    "light-elves": "Sylvan — the Wood Elves",
+    "heroes-v-haven": "Haven",
+    "heroes-v-inferno": "Inferno",
+    "heroes-v-necropolis": "Necropolis",
+    "heroes-v-dungeon": "Dungeon",
+    "heroes-v-academy": "Academy",
+    "heroes-v-fortress": "Fortress",
+    "heroes-v-stronghold": "Stronghold",
+    "heroes-v-ashan": "Ashan — the world of dragons",
+    "heroes-v-combat": "Heroes, development and tactical combat",
+    "findan": "Findan — poet and defender of Irollan",
+}
 
 
 def populate(client, users):
-    author = users["admin"]["access_token"]
+    admin = users["admin"]["access_token"]
+    translator = client.account("translator", users["superadmin"])["access_token"]
     reviewer = users["moderator"]["access_token"]
-    pending = list(client.own_items("/users/me/edits?limit=100", author))
+    pending = {}
     storage_port = os.environ.get("MINIO_PORT", client.CONFIG.get("MINIO_PORT", "9000"))
     storage = "http://localhost:" + storage_port + "/article-service/public/images/"
     assets = {}
@@ -42,12 +58,14 @@ def populate(client, users):
         assets[name] = {"id": identifier, "data": data, "url": storage + identifier + ".jpeg"}
     changed = 0
 
-    def publish(payload, attachments):
+    def publish(payload, attachments, author):
         nonlocal changed
+        if author not in pending:
+            pending[author] = list(client.own_items("/users/me/edits?limit=100", author))
         proposal = next(
             (
                 item
-                for item in pending
+                for item in pending[author]
                 if item["status"] == "pending"
                 and item["type"] == payload["type"]
                 and item.get("new_text") == payload["markdown"]
@@ -74,38 +92,7 @@ def populate(client, users):
             with urllib.request.urlopen(request, timeout=30) as response:
                 if response.status != 200:
                     raise RuntimeError("Cannot upload Heroes V image: " + name)
-        current = client.checked("GET", "/proposals/" + proposal["id"], token=reviewer)
-        if current.get("moderator_id") == users["moderator"]["user"]["id"] and current.get("lease_until"):
-            status, resolved = client.api(
-                "POST", "/moderation/proposals/" + proposal["id"] + "/approve", {}, reviewer
-            )
-            if status == 200 and resolved["status"] == "approved":
-                changed += 1
-                return
-            if status != 409 or resolved.get("error") != "active_moderation_lease_required":
-                raise RuntimeError("Cannot resume Heroes V moderation: " + str(resolved))
-        while True:
-            leased = client.checked("POST", "/moderation/proposals/next", {}, reviewer)
-            if not leased:
-                raise RuntimeError("Heroes V proposal is leased by another moderator: " + proposal["id"])
-            if leased["id"] == proposal["id"]:
-                break
-            known_demo = (
-                leased["author_id"] == users["user"]["user"]["id"]
-                and leased["type"] == "text_change"
-                and leased.get("node_slug") == "geralt-of-rivia"
-                and (leased.get("new_text") or "")
-                .rstrip()
-                .endswith(
-                    (
-                        "A field report awaiting community review.",
-                        "A newly submitted note awaits source verification.",
-                    )
-                )
-            )
-            if not known_demo:
-                raise RuntimeError("Finish the existing moderation item and rerun: " + leased["id"])
-            client.checked("POST", "/moderation/proposals/" + leased["id"] + "/approve", {}, reviewer)
+        client.take_for_review(proposal["id"], reviewer)
         resolved = client.checked(
             "POST", "/moderation/proposals/" + proposal["id"] + "/approve", {}, reviewer
         )
@@ -113,7 +100,7 @@ def populate(client, users):
             raise RuntimeError("Heroes V proposal was not approved: " + str(resolved))
         changed += 1
 
-    def upsert(slug, parent, title, language="ru", background=False):
+    def upsert(slug, parent, title, language="ru", background=False, author=admin):
         markdown = (
             (CONTENT / (slug + "." + language + ".md"))
             .read_text(encoding="utf-8")
@@ -158,14 +145,20 @@ def populate(client, users):
                     raise
                 attachments.append(("light-elves", False))
         print("Heroes V: " + slug + " [" + language + "]", file=sys.stderr)
-        publish(payload, attachments)
+        publish(payload, attachments, author)
 
     upsert("heroes-of-might-and-magic", None, "Герои Меча и Магии", background=True)
     upsert("heroes-of-might-and-magic", None, "Heroes of Might and Magic", "en")
     for slug, parent, title in ARTICLES:
         upsert(slug, parent, title)
-    upsert("heroes-v", "heroes-of-might-and-magic", "Heroes of Might and Magic V", "en")
-    upsert("light-elves", "heroes-v-factions", "Sylvan — the Wood Elves", "en")
+    for slug, parent, _ in ARTICLES:
+        upsert(
+            slug,
+            parent,
+            ENGLISH[slug],
+            "en",
+            author=admin if slug in ("heroes-v", "light-elves") else translator,
+        )
     return {
         "published_versions": changed,
         "article": "/wiki/heroes-v/ru",

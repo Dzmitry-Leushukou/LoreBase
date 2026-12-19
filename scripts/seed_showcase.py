@@ -333,8 +333,6 @@ def populate(client, users):
             put(upload["url"], image["data"], "image/jpeg")
         return proposal
 
-    held = set()
-
     def next_item(kind):
         status, item = client.api("POST", "/moderation/" + kind + "/next", {}, reviewer["access_token"])
         if status == 204:
@@ -344,26 +342,7 @@ def populate(client, users):
         return item
 
     def lease(proposal):
-        current = client.checked("GET", "/proposals/" + proposal["id"], token=reviewer["access_token"])
-        if (
-            current.get("moderator_id") == reviewer["user"]["id"]
-            and current.get("lease_until")
-            and current["status"] == "pending"
-        ):
-            return
-        while True:
-            leased = next_item("proposals")
-            if not leased:
-                raise RuntimeError("Demo proposal is reserved by another moderator: " + proposal["id"])
-            if leased["id"] == proposal["id"]:
-                return
-            if leased["id"] in held:
-                continue
-            if leased["author_id"] not in demo_ids:
-                raise RuntimeError("Finish the existing moderation item and rerun: " + leased["id"])
-            client.checked(
-                "POST", "/moderation/proposals/" + leased["id"] + "/approve", {}, reviewer["access_token"]
-            )
+        client.take_for_review(proposal["id"], reviewer["access_token"])
 
     def decide(proposal, approve=True, reason=""):
         lease(proposal)
@@ -467,7 +446,6 @@ def populate(client, users):
                             "markdown": current["markdown"] + "\n" + COMPETING_NOTE + "\n",
                         },
                     )
-                    held.add(competing["id"])
                     ensure(slug, parent, background, language, title, authors)
                     decide(competing)
             ensure(slug, parent, background, language, title, authors)

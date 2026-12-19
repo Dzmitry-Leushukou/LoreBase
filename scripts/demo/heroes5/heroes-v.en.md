@@ -16,4 +16,4 @@ The original game features Haven, Inferno, Necropolis, Dungeon, Academy and [[li
 
 ## Explore the illustrated section
 
-Read the [[light-elves|Wood Elves article]] for an introduction to Irollan, its forest army and the connection between story and tactics. The Russian edition also contains detailed articles about all eight factions, the world of Ashan, combat and the campaign hero Findan. Use the language selector to explore those materials.
+Read the [[light-elves|Wood Elves article]] for an introduction to Irollan, its forest army and the connection between story and tactics. Then continue with the [[heroes-v-factions|overview of all eight factions]], the world of [[heroes-v-ashan|Ashan]], the guide to [[heroes-v-combat|heroes and tactical combat]] and the campaign hero [[findan|Findan]]. Every article is available in English and Russian.

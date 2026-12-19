@@ -86,6 +86,10 @@ DEMO_LOGINS = {
     "chronicler": "pavel_orlov",
     "bard": "liam_reyes",
     "tidewarden": "sofia_marin",
+    "translator": "james_whitlock",
+    "storyteller": "darya_volkova",
+    "folklorist": "irina_belova",
+    "illustrator": "tom_ashford",
 }
 LEGACY_LOGINS = {"user": "demo_reader"}
 
@@ -142,15 +146,26 @@ def ensure_users():
     return users
 
 
+def take_for_review(proposal_id, moderator_token):
+    current = checked("GET", "/proposals/" + proposal_id, token=moderator_token)
+    reviewer = checked("GET", "/users/me", token=moderator_token)["id"]
+    if current.get("moderator_id") == reviewer and current.get("lease_until"):
+        return
+    while True:
+        status, leased = api("POST", "/moderation/proposals/next", {}, moderator_token)
+        if status == 204:
+            raise RuntimeError(
+                "Demo proposal " + proposal_id + " is reserved by another moderator. Rerun the seed later."
+            )
+        if status != 200:
+            raise RuntimeError("Cannot take the next moderation item: " + str(leased))
+        if leased["id"] == proposal_id:
+            return
+
+
 def submit_and_approve(payload, author_token, moderator_token):
     proposal = checked("POST", "/proposals", payload, author_token, expected=201)
-    leased = checked("POST", "/moderation/proposals/next", {}, moderator_token)
-    if not leased or leased["id"] != proposal["id"]:
-        raise RuntimeError(
-            "Cannot review demo proposal "
-            + proposal["id"]
-            + ". Finish existing moderation items, then rerun the seed."
-        )
+    take_for_review(proposal["id"], moderator_token)
     resolved = checked("POST", "/moderation/proposals/" + proposal["id"] + "/approve", {}, moderator_token)
     if resolved["status"] != "approved":
         raise RuntimeError("Demo proposal was not approved: " + str(resolved))
@@ -218,9 +233,9 @@ ARTICLES = [
         "green-dragons",
         "rampart",
         "Green Dragons",
-        None,
+        "Зелёные драконы",
         "Green dragons defend the forests with their powerful breath and ancient wisdom.",
-        None,
+        "Зелёные драконы защищают леса своим мощным дыханием и древней мудростью.",
     ),
 ]
 
@@ -429,6 +444,11 @@ def main():
         action="store_true",
         help="Also publish the extended demo: more articles, versions, images, avatars, discussions, reports and pending items.",
     )
+    parser.add_argument(
+        "--folklore",
+        action="store_true",
+        help="Also publish the bilingual Slavic Folk Tales section illustrated with public-domain paintings.",
+    )
     options = parser.parse_args()
     CONFIG = load_config()
     BASE_URL = os.environ.get("LORE_API_URL", "http://127.0.0.1:" + CONFIG["GATEWAY_PORT"]).rstrip("/")
@@ -452,6 +472,11 @@ def main():
         import seed_showcase
 
         showcase = seed_showcase.populate(sys.modules[__name__], users)
+    folklore = None
+    if options.folklore and not options.users_only:
+        import seed_folklore
+
+        folklore = seed_folklore.populate(sys.modules[__name__], users)
     report = None if options.users_only else seed_discussion(users, not options.published_only)
     pending = None if options.users_only or options.published_only else seed_pending(users)
     print(
@@ -461,6 +486,7 @@ def main():
                 "demo_report": report,
                 "heroes5": heroes,
                 "showcase": showcase,
+                "folklore": folklore,
                 "users": {role: session["user"]["login"] for role, session in users.items()},
                 "created_translations": count,
             },
