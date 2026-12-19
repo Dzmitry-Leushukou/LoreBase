@@ -94,6 +94,8 @@ drogon::HttpResponsePtr Service::read(const Request &request) {
         );
     } else if (parts[0] == "diff")
         result = store_.diff(request->getParameter("from"), request->getParameter("to"));
+    else if (parts.size() == 1 && request->getParameter("tree") == "1")
+        result = store_.tree(language);
     else if (parts.size() == 1)
         result = store_.children("", language);
     else if (parts.size() == 2)

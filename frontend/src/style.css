@@ -619,6 +619,16 @@ footer span {
 .world-2 .world-mountain.near {
   background: #47646b;
 }
+.world-art.with-image {
+  background-size: cover;
+  background-position: center;
+}
+.world-art.with-image::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(#1d302200 55%, #1d302259);
+}
 .world-copy {
   padding: 21px 23px;
 }
@@ -756,6 +766,9 @@ footer span {
 }
 .notice button {
   margin-left: auto;
+}
+.notice button + button {
+  margin-left: 0;
 }
 .state,
 .empty {
@@ -1685,6 +1698,10 @@ td pre {
 }
 .comment-meta a {
   font-weight: 700;
+}
+.comment-edited {
+  font-size: 9px;
+  font-style: italic;
 }
 .comment-meta time {
   font-size: 9px;

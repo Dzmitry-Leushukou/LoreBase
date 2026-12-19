@@ -704,7 +704,9 @@ export function People() {
                 )}
                 <div>
                   <button
-                    className="button danger"
+                    className={
+                      "button " + (user.banned ? "secondary" : "danger")
+                    }
                     onClick={() => setConfirm(true)}
                   >
                     {t(user.banned ? "unban" : "ban")}
@@ -713,6 +715,9 @@ export function People() {
                     <div className="notice">
                       <p>{t(user.banned ? "unbanConfirm" : "banConfirm")}</p>
                       <button
+                        className={
+                          "button " + (user.banned ? "primary" : "danger")
+                        }
                         onClick={() =>
                           void action.run(async () => {
                             changed(
@@ -729,7 +734,10 @@ export function People() {
                       >
                         {t("confirm")}
                       </button>
-                      <button onClick={() => setConfirm(false)}>
+                      <button
+                        className="button secondary"
+                        onClick={() => setConfirm(false)}
+                      >
                         {t("cancel")}
                       </button>
                     </div>

@@ -188,6 +188,9 @@ function CommentItem({
             <UserName id={item.author_id} />
           </Link>
           <DateText value={item.created_at} />
+          {item.edited_at && !item.deleted && (
+            <span className="comment-edited">{t("editedMark")}</span>
+          )}
         </div>
         {edit ? (
           <form
@@ -204,11 +207,16 @@ function CommentItem({
               aria-label={t("comment")}
               value={text}
               onChange={(e) => setText(e.target.value)}
+              autoFocus
               required
             />
             <div className="row">
               <Submit busy={action.busy}>{t("save")}</Submit>
-              <button type="button" onClick={() => setEdit(false)}>
+              <button
+                type="button"
+                className="button secondary"
+                onClick={() => setEdit(false)}
+              >
                 {t("cancel")}
               </button>
             </div>
@@ -219,7 +227,7 @@ function CommentItem({
           </p>
         )}
         <ErrorMessage error={action.error} />
-        {!item.deleted && (
+        {!item.deleted && !edit && (
           <div className="comment-actions">
             {session && (
               <button onClick={() => setReply(!reply)}>
@@ -250,7 +258,7 @@ function CommentItem({
           <div className="notice">
             <p>{t("confirmDelete")}</p>
             <button
-              className="danger"
+              className="button danger"
               onClick={() =>
                 void action.run(async () => {
                   await api("/comments/" + item.id, "DELETE");
@@ -261,7 +269,12 @@ function CommentItem({
             >
               {t("confirm")}
             </button>
-            <button onClick={() => setConfirm(false)}>{t("cancel")}</button>
+            <button
+              className="button secondary"
+              onClick={() => setConfirm(false)}
+            >
+              {t("cancel")}
+            </button>
           </div>
         )}
         {reply && (
@@ -286,6 +299,7 @@ function CommentItem({
               aria-label={t("reply")}
               value={replyText}
               onChange={(e) => setReplyText(e.target.value)}
+              autoFocus
               required
             />
             <Submit busy={action.busy}>{t("postReply")}</Submit>

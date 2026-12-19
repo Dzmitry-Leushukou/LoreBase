@@ -20,6 +20,7 @@ export interface Node {
   available_languages?: string[];
   breadcrumbs: Node[];
   background_url?: string;
+  has_own_background?: boolean;
   background_image?: string;
 }
 export interface Article {
@@ -86,6 +87,7 @@ export interface Report {
   target_details?: {
     slug?: string;
     title?: string;
+    titles?: Record<string, string>;
     text?: string;
     deleted?: boolean;
     article?: { slug: string; language: string; title?: string };

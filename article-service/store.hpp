@@ -11,6 +11,7 @@ public:
     void deleteRequested(const Transaction &tx, const Event &event, EventBus &events) const;
     Json::Value node(const std::string &slug, const std::string &language) const;
     Json::Value children(const std::string &slug, const std::string &language) const;
+    Json::Value tree(const std::string &language) const;
     Json::Value translation(const std::string &slug, const std::string &language) const;
     Json::Value
     history(const std::string &slug, const std::string &language, const std::string &before, int limit) const;

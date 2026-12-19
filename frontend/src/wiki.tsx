@@ -95,13 +95,27 @@ export function Home() {
                   : world.available_languages[0])
               }
             >
-              <div className="world-art" aria-hidden="true">
+              <div
+                className={
+                  "world-art" + (world.background_url ? " with-image" : "")
+                }
+                style={
+                  world.background_url
+                    ? { backgroundImage: `url("${world.background_url}")` }
+                    : undefined
+                }
+                aria-hidden="true"
+              >
                 <span className="world-number">
                   {String(index + 1).padStart(2, "0")}
                 </span>
-                <div className="world-sun" />
-                <div className="world-mountain far" />
-                <div className="world-mountain near" />
+                {!world.background_url && (
+                  <>
+                    <div className="world-sun" />
+                    <div className="world-mountain far" />
+                    <div className="world-mountain near" />
+                  </>
+                )}
                 <BookOpen size={28} />
               </div>
               <div className="world-copy">
@@ -503,7 +517,7 @@ export function plainExcerpt(text: string) {
     .replace(/!\[[^\]]*\]\([^)]*\)/g, "")
     .replace(/\[([^\]]*)\]\([^)]*\)/g, "$1")
     .replace(/^\s*#{1,6}\s*/gm, "")
-    .replace(/(\*\*|__|`)/g, "")
+    .replace(/(\*+|__|`)/g, "")
     .replace(/^\s*[>*-]\s+/gm, "")
     .replace(/\[\[|\]\]/g, "")
     .replace(/(?:[a-z0-9-]|«\/?HL»)+\|(?=\S)/g, "")

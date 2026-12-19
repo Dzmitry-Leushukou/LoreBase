@@ -132,7 +132,7 @@ Json::Value Store::create(
         data["node_slug"] = target["slug"];
         data["language"] = target["language"];
         events_.enqueue(tx, Event::create("comment.created", actor.id, id, data));
-        if (!recipient.empty()) {
+        if (!recipient.empty() && recipient != actor.id) {
             data["recipient"] = recipient;
             data["comment_id"] = id;
             data["parent_id"] = parent;

@@ -43,6 +43,16 @@ Json::Value Store::internalNode(const std::string &id) const {
                        ),
                        n.slug
                    ) AS title,
+                   COALESCE(
+                       (
+                           SELECT jsonb_object_agg(l.code, v.title)
+                           FROM translations t
+                           JOIN languages l ON l.id=t.language_id
+                           JOIN versions v ON v.id=t.current_version_id
+                           WHERE t.node_id=n.id
+                       ),
+                       '{}'::jsonb
+                   )::text AS titles,
                    EXISTS(
                        SELECT 1
                        FROM nodes c
@@ -61,6 +71,7 @@ Json::Value Store::internalNode(const std::string &id) const {
     result["id"] = id;
     result["slug"] = rows[0]["slug"].as<std::string>();
     result["title"] = rows[0]["title"].as<std::string>();
+    result["titles"] = parseJson(rows[0]["titles"].as<std::string>());
     result["has_children"] = rows[0]["has_children"].as<bool>();
     return result;
 }
@@ -183,6 +194,14 @@ Json::Value Store::children(const std::string &slug, const std::string &language
         for (const auto &row : rows)
             result["items"].append(summary(row, language));
     }
+    return result;
+}
+
+Json::Value Store::tree(const std::string &language) const {
+    Json::Value result;
+    result["items"] = Json::Value(Json::arrayValue);
+    for (const auto &row : db_->execSqlSync("SELECT * FROM published_nodes ORDER BY path"))
+        result["items"].append(summary(row, language));
     return result;
 }
 
@@ -318,7 +337,12 @@ Json::Value Store::search(
                    l.code AS language,
                    ts_headline(
                        l.search_config,
-                       v.markdown,
+                       regexp_replace(
+                           regexp_replace(v.markdown, '!\[[^]]*\]\([^)]*\)', ' ', 'g'),
+                           '\[([^]]*)\]\([^)]*\)',
+                           '\1',
+                           'g'
+                       ),
                        websearch_to_tsquery(l.search_config, $1),
                        'StartSel=«HL»,StopSel=«/HL»,MaxWords=36,MinWords=12'
                    ) AS excerpt,

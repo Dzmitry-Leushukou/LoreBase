@@ -93,11 +93,11 @@ function slugify(value: string) {
 }
 export function Editor() {
   const [params] = useSearchParams(),
-    { t } = useI18n(),
+    { t, language: interfaceLanguage } = useI18n(),
     navigate = useNavigate();
   const type = params.get("type") || "text_change",
     nodeSlug = params.get("slug") || "",
-    initialLanguage = params.get("lang") || "en";
+    initialLanguage = params.get("lang") || interfaceLanguage;
   const [language, setLanguage] = useState(initialLanguage),
     [title, setTitle] = useState(""),
     [slug, setSlug] = useState(""),
@@ -116,7 +116,9 @@ export function Editor() {
       { live: false },
     ),
     node = useData<Node>(
-      ["move", "new_translation"].includes(type) ? "/nodes/" + nodeSlug : null,
+      ["move", "new_translation", "text_change"].includes(type)
+        ? "/nodes/" + nodeSlug
+        : null,
       { live: false },
     );
   useEffect(() => {
@@ -441,7 +443,7 @@ export function Editor() {
                     </div>
                   ))}
                 </div>
-                {type === "text_change" && (
+                {type === "text_change" && node.data?.has_own_background && (
                   <label>
                     <input
                       type="checkbox"
@@ -489,13 +491,12 @@ export function ProposalContent({ value }: { value: Proposal }) {
       </div>
       <h2>{value.title || value.node_slug || value.slug || t("proposal")}</h2>
       {value.node_slug && (
-        <Link to={"/wiki/" + value.node_slug + "/" + (value.language || "en")}>
-          {value.node_slug}
-        </Link>
+        <NodeLink slug={value.node_slug} language={value.language} />
       )}
       {value.parent_slug && (
         <p>
-          {t("parent")}: {value.parent_slug}
+          {t("parent")}:{" "}
+          <NodeLink slug={value.parent_slug} language={value.language} />
         </p>
       )}
       {value.type === "move" && !value.parent_slug && (
@@ -844,5 +845,15 @@ export function Moderation() {
         </div>
       )}
     </>
+  );
+}
+function NodeLink({ slug, language }: { slug: string; language?: string }) {
+  const { language: interfaceLanguage } = useI18n(),
+    lang = language || interfaceLanguage,
+    node = useData<Node>("/nodes/" + slug + "?lang=" + lang);
+  return (
+    <Link className="text-link" to={"/wiki/" + slug + "/" + lang}>
+      {node.data?.title || slug}
+    </Link>
   );
 }

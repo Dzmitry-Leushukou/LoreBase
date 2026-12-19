@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { ReactNode, FormEvent } from "react";
 import { Link } from "react-router-dom";
-import ReactMarkdown from "react-markdown";
+import ReactMarkdown, { defaultUrlTransform } from "react-markdown";
 import remarkGfm from "remark-gfm";
 import {
   ChevronDown,
@@ -366,6 +366,11 @@ export function Markdown({
     <div className="markdown">
       <ReactMarkdown
         remarkPlugins={[remarkGfm]}
+        urlTransform={(url, key) =>
+          key === "src" && url.startsWith("blob:")
+            ? url
+            : defaultUrlTransform(url)
+        }
         components={{
           a: ({ href, children }) =>
             href?.startsWith("/wiki/") ? (
@@ -406,9 +411,16 @@ export function ReportTarget({ report }: { report: Report }) {
         {t("targetArticle")}{" "}
         <Link
           className="text-link"
-          to={"/wiki/" + details.slug + "/" + language}
+          to={
+            "/wiki/" +
+            details.slug +
+            "/" +
+            (details.titles?.[language] || !details.titles
+              ? language
+              : Object.keys(details.titles)[0] || language)
+          }
         >
-          {details.title || details.slug}
+          {details.titles?.[language] || details.title || details.slug}
         </Link>
       </>
     );
@@ -685,20 +697,19 @@ export function NodePicker({
   const [nodes, setNodes] = useState<Node[]>([]),
     [loading, setLoading] = useState(true),
     [error, setError] = useState<unknown>(null);
-  const { t } = useI18n();
+  const { t, language } = useI18n();
   useEffect(() => {
     let alive = true;
     async function load() {
-      const result: Node[] = [];
-      async function visit(path: string) {
-        const batch = await api<Batch<Node>>(path);
-        for (const node of batch.items) {
-          if (node.id === exclude) continue;
-          result.push(node);
-          await visit("/nodes/" + node.slug + "/children");
-        }
-      }
-      await visit("/nodes");
+      const all = (await api<Batch<Node>>("/nodes?tree=1&lang=" + language))
+        .items;
+      const skipped = all.find((node) => node.id === exclude)?.path;
+      const result = skipped
+        ? all.filter(
+            (node) =>
+              node.path !== skipped && !node.path.startsWith(skipped + "."),
+          )
+        : all;
       if (alive) setNodes(result);
     }
     load()
@@ -709,7 +720,7 @@ export function NodePicker({
     return () => {
       alive = false;
     };
-  }, [exclude]);
+  }, [exclude, language]);
   return (
     <>
       <select
