@@ -13,6 +13,7 @@ import {
   Submit,
   useAction,
   useLive,
+  LoadMore,
   UserAvatar,
   UserName,
 } from "./ui";
@@ -85,11 +86,12 @@ function CommentBatch({
   const action = useAction(),
     path = parent
       ? "/comments/" + parent + "/replies"
-      : "/translations/" + translation + "/comments";
+      : "/translations/" + translation + "/comments",
+    size = parent ? 3 : 10;
   async function load(after?: string) {
     await action.run(async () => {
       const result = await api<Batch<Comment>>(
-        path + "?limit=3" + (after ? "&after=" + after : ""),
+        path + "?limit=" + size + (after ? "&after=" + after : ""),
       );
       setItems((previous) =>
         after ? [...previous, ...result.items] : result.items,
@@ -107,7 +109,7 @@ function CommentBatch({
     let after: string | null = null;
     do {
       const batch: Batch<Comment> = await api<Batch<Comment>>(
-        path + "?limit=3" + (after ? "&after=" + after : ""),
+        path + "?limit=" + size + (after ? "&after=" + after : ""),
       );
       updated.push(...batch.items);
       after = batch.next_cursor;
@@ -146,14 +148,14 @@ function CommentBatch({
       {loaded && !items.length && !added.length && !parent && (
         <Empty text="noComments" />
       )}
-      {cursor && (
-        <button
-          className="button secondary compact"
-          disabled={action.busy}
-          onClick={() => void load(cursor)}
-        >
-          {t(parent ? "moreReplies" : "more")}
-        </button>
+      {cursor && loaded && (
+        <LoadMore
+          onMore={() => load(cursor)}
+          busy={action.busy}
+          count={items.length}
+          label={parent ? "moreReplies" : "more"}
+          auto={!parent}
+        />
       )}
     </>
   );

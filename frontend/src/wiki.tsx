@@ -17,6 +17,7 @@ import { useAuth } from "./App";
 import {
   Badge,
   DateText,
+  LoadMore,
   DiffView,
   Empty,
   ErrorMessage,
@@ -437,9 +438,11 @@ export function History() {
           ))}
         </div>
         {cursor && (
-          <button
-            onClick={() =>
-              void action.run(async () => {
+          <LoadMore
+            busy={action.busy}
+            count={items.length}
+            onMore={() =>
+              action.run(async () => {
                 const result = await api<Batch<Version>>(
                   "/nodes/" +
                     slug +
@@ -448,13 +451,11 @@ export function History() {
                     "/history?before=" +
                     cursor,
                 );
-                setItems([...items, ...result.items]);
+                setItems((current) => [...current, ...result.items]);
                 setCursor(result.next_cursor);
               })
             }
-          >
-            {t("more")}
-          </button>
+          />
         )}
       </div>
       {items.length > 1 && (
@@ -518,10 +519,34 @@ export function SearchPage() {
   const [q, setQ] = useState(params.get("q") || ""),
     [language, setLanguage] = useState(requested),
     [branch, setBranch] = useState(params.get("branch") || "");
-  const offset = Number(params.get("offset") || 0);
   const query = new URLSearchParams(params);
+  query.delete("offset");
   if (!requested) query.delete("lang");
-  const results = useData<Batch<SearchResult>>("/search?" + query.toString());
+  const path = "/search?" + query.toString();
+  const results = useData<Batch<SearchResult>>(path),
+    [extra, setExtra] = useState<SearchResult[]>([]),
+    [finished, setFinished] = useState(false),
+    [moreBusy, setMoreBusy] = useState(false);
+  useEffect(() => {
+    setExtra([]);
+    setFinished(false);
+  }, [path]);
+  const found = [...(results.data?.items || []), ...extra];
+  async function more() {
+    setMoreBusy(true);
+    try {
+      const next = await api<Batch<SearchResult>>(
+        path + "&offset=" + found.length,
+      );
+      setExtra((current) => [...current, ...next.items]);
+      if (next.items.length < 20) setFinished(true);
+    } catch (error) {
+      setFinished(true);
+      window.dispatchEvent(new CustomEvent("lore.error", { detail: error }));
+    } finally {
+      setMoreBusy(false);
+    }
+  }
   useEffect(() => {
     setQ(params.get("q") || "");
     setLanguage(requested);
@@ -577,7 +602,7 @@ export function SearchPage() {
         <ErrorMessage error={results.error} retry={results.reload} />
       )}
       <div className="search-results">
-        {results.data?.items.map((item) => (
+        {found.map((item) => (
           <Link
             key={item.slug + item.language}
             to={"/wiki/" + item.slug + "/" + item.language}
@@ -604,32 +629,9 @@ export function SearchPage() {
         ))}
       </div>
       {results.data && !results.data.items.length && <Empty text="noResults" />}
-      <div className="row">
-        {offset > 0 && (
-          <button
-            onClick={() =>
-              setParams({
-                ...Object.fromEntries(params),
-                offset: String(Math.max(0, offset - 20)),
-              })
-            }
-          >
-            {t("searchBack")}
-          </button>
-        )}
-        {results.data?.items.length === 20 && (
-          <button
-            onClick={() =>
-              setParams({
-                ...Object.fromEntries(params),
-                offset: String(offset + 20),
-              })
-            }
-          >
-            {t("searchMore")}
-          </button>
-        )}
-      </div>
+      {results.data && results.data.items.length === 20 && !finished && (
+        <LoadMore onMore={more} busy={moreBusy} count={found.length} />
+      )}
     </>
   );
 }

@@ -4,6 +4,7 @@ import { Link } from "react-router-dom";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import {
+  ChevronDown,
   ArrowRight,
   ChevronRight,
   LoaderCircle,
@@ -163,6 +164,82 @@ export function useAction() {
     setSuccess("");
   }
   return { busy, error, success, setSuccess, run, reset };
+}
+export function LoadMore({
+  onMore,
+  busy = false,
+  count,
+  label = "more",
+  auto = true,
+}: {
+  onMore: () => unknown;
+  busy?: boolean;
+  count: number;
+  label?: string;
+  auto?: boolean;
+}) {
+  const { t } = useI18n(),
+    sentinel = useRef<HTMLDivElement>(null),
+    [visible, setVisible] = useState(false),
+    [paused, setPaused] = useState(false),
+    [running, setRunning] = useState(false),
+    started = useRef<number | null>(null),
+    stalled = useRef(false);
+  const loading = busy || running;
+  useEffect(() => {
+    if (!auto || !sentinel.current || typeof IntersectionObserver === "undefined")
+      return;
+    const observer = new IntersectionObserver(
+      ([entry]) => setVisible(entry.isIntersecting),
+      { rootMargin: "300px 0px" },
+    );
+    observer.observe(sentinel.current);
+    return () => observer.disconnect();
+  }, [auto]);
+  useEffect(() => {
+    if (started.current !== null && !loading) {
+      if (count === started.current) {
+        stalled.current = true;
+        setPaused(true);
+      }
+      started.current = null;
+    }
+  }, [loading, count]);
+  async function run() {
+    if (loading) return;
+    started.current = count;
+    setRunning(true);
+    try {
+      await onMore();
+    } finally {
+      setRunning(false);
+    }
+  }
+  useEffect(() => {
+    if (auto && visible && !loading && !paused && !stalled.current) void run();
+  }, [auto, visible, loading, paused, count]);
+  return (
+    <div className="load-more" ref={sentinel}>
+      {loading ? (
+        <span className="load-more-state">
+          <LoaderCircle className="spin" size={16} />
+          {t("loading")}
+        </span>
+      ) : (
+        <button
+          className="load-more-button"
+          onClick={() => {
+            stalled.current = false;
+            setPaused(false);
+            void run();
+          }}
+        >
+          {t(label)}
+          <ChevronDown size={15} />
+        </button>
+      )}
+    </div>
+  );
 }
 export function Loading() {
   const { t } = useI18n();

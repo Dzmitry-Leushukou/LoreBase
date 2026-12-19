@@ -24,6 +24,7 @@ import {
   Submit,
   Success,
   useAction,
+  LoadMore,
   ReportTarget,
   useData,
   UserName,
@@ -340,9 +341,11 @@ export function MyEdits() {
       </div>
       {result.data && !result.data.items.length && <Empty text="emptyEdits" />}
       {result.data?.next_cursor && (
-        <button disabled={result.moreBusy} onClick={() => void result.more()}>
-          {t("more")}
-        </button>
+        <LoadMore
+          onMore={result.more}
+          busy={result.moreBusy}
+          count={result.data.items.length}
+        />
       )}
     </>
   );
@@ -382,9 +385,11 @@ export function MyReports() {
         <Empty text="emptyReports" />
       )}
       {result.data?.next_cursor && (
-        <button disabled={result.moreBusy} onClick={() => void result.more()}>
-          {t("more")}
-        </button>
+        <LoadMore
+          onMore={result.more}
+          busy={result.moreBusy}
+          count={result.data.items.length}
+        />
       )}
     </>
   );
@@ -504,7 +509,11 @@ export function Notifications() {
         <Empty text="notificationEmpty" />
       )}
       {result.data?.next_cursor && (
-        <button onClick={() => void result.more()}>{t("more")}</button>
+        <LoadMore
+          onMore={result.more}
+          busy={result.moreBusy}
+          count={result.data.items.length}
+        />
       )}
     </>
   );
@@ -612,9 +621,11 @@ export function People() {
             ))}
           </div>
           {people.data?.next_cursor && (
-            <button disabled={moreBusy} onClick={() => void more()}>
-              {t("more")}
-            </button>
+            <LoadMore
+              onMore={more}
+              busy={moreBusy}
+              count={people.data.items.length}
+            />
           )}
         </div>
       {user ? (
@@ -820,7 +831,11 @@ export function AuditPage() {
         </table>
         {result.data && !result.data.items.length && <Empty text="noAudit" />}
         {result.data?.next_cursor && (
-          <button onClick={() => void result.more()}>{t("more")}</button>
+          <LoadMore
+            onMore={result.more}
+            busy={result.moreBusy}
+            count={result.data.items.length}
+          />
         )}
       </div>
     </>
