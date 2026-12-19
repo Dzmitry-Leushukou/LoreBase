@@ -35,7 +35,7 @@ try {
     Write-Host "Heroes V: http://localhost:$port/wiki/heroes-v/ru"
     Write-Host "Wood Elves: http://localhost:$port/wiki/light-elves/ru"
     Write-Host "Ashen Archipelago: http://localhost:$port/wiki/ashen-archipelago/ru"
-    Write-Host "Accounts: demo_reader / demo_moderator / demo_admin / demo_cartographer / demo_chronicler / demo_bard / demo_tidewarden"
+    Write-Host "Accounts: anna_lebedeva (user) / mark_holloway (moderator) / elena_voss (admin) / nina_brandt / pavel_orlov / liam_reyes / sofia_marin"
     Write-Host "Password: DEMO_PASSWORD from .env"
     Write-Host "Pending proposal: $($summary.pending_proposal)"
     Write-Host "Demo report: $($summary.demo_report)"

@@ -259,13 +259,7 @@ def render(slug, language, revision, urls):
 def populate(client, users):
     sessions = dict(users)
     for name in AUTHORS:
-        login = "demo_" + name
-        status, body = client.api(
-            "POST", "/auth/register", {"login": login, "password": client.CONFIG["DEMO_PASSWORD"]}
-        )
-        if status not in (201, 409):
-            raise RuntimeError("Cannot prepare demo account " + login + ": " + str(body))
-        sessions[name] = client.sign_in(login, client.CONFIG["DEMO_PASSWORD"])
+        sessions[name] = client.account(name, users["superadmin"])
     demo_ids = {session["user"]["id"] for session in sessions.values()}
     reviewer = sessions["moderator"]
     storage_port = os.environ.get("MINIO_PORT", client.CONFIG.get("MINIO_PORT", "9000"))

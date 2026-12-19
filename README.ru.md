@@ -61,11 +61,11 @@ copy .env.example .env
 
 | Логин | Роль | Пароль |
 |---|---|---|
-| `demo_reader` | пользователь | `DEMO_PASSWORD` |
-| `demo_moderator` | модератор | `DEMO_PASSWORD` |
-| `demo_admin` | администратор | `DEMO_PASSWORD` |
-| `demo_cartographer`, `demo_chronicler`, `demo_bard`, `demo_tidewarden` | пользователи, авторы демо | `DEMO_PASSWORD` |
-| `demo_banned` | заблокирован | вход запрещён |
+| `anna_lebedeva` | пользователь | `DEMO_PASSWORD` |
+| `mark_holloway` | модератор | `DEMO_PASSWORD` |
+| `elena_voss` | администратор | `DEMO_PASSWORD` |
+| `nina_brandt`, `pavel_orlov`, `liam_reyes`, `sofia_marin` | пользователи, авторы демо | `DEMO_PASSWORD` |
+| `gold_seller_77` | заблокирован | вход запрещён |
 | `SUPERADMIN_LOGIN` | владелец | `SUPERADMIN_PASSWORD` |
 
 Флаги: `--users-only` создаёт только аккаунты, `--published-only` не создаёт ожидающую правку и жалобу (так его используют API-тесты), `--heroes5` добавляет раздел Heroes V с картинками, `--showcase` — расширенное демо: ветку «Ведьмака» и авторский мир «Пепельный архипелаг» с иллюстрациями и фонами разделов, историю версий, перенос, одобренное удаление, отклонённую и устаревшую правки, аватары, ветки обсуждений с отредактированным и удалённым комментарием, рассмотренные и открытые жалобы, ожидающие правки в очереди модерации. Тексты и картинки лежат в `scripts/demo/`. `LORE_API_URL` задаёт другой адрес API.

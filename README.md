@@ -61,11 +61,11 @@ Without demo data: `docker compose up -d --build --wait`.
 
 | Login | Role | Password |
 |---|---|---|
-| `demo_reader` | user | `DEMO_PASSWORD` |
-| `demo_moderator` | moderator | `DEMO_PASSWORD` |
-| `demo_admin` | admin | `DEMO_PASSWORD` |
-| `demo_cartographer`, `demo_chronicler`, `demo_bard`, `demo_tidewarden` | user, demo authors | `DEMO_PASSWORD` |
-| `demo_banned` | banned user | sign-in is refused |
+| `anna_lebedeva` | user | `DEMO_PASSWORD` |
+| `mark_holloway` | moderator | `DEMO_PASSWORD` |
+| `elena_voss` | admin | `DEMO_PASSWORD` |
+| `nina_brandt`, `pavel_orlov`, `liam_reyes`, `sofia_marin` | user, demo authors | `DEMO_PASSWORD` |
+| `gold_seller_77` | banned user | sign-in is refused |
 | `SUPERADMIN_LOGIN` | superadmin | `SUPERADMIN_PASSWORD` |
 
 Flags: `--users-only` creates only the accounts, `--published-only` skips the pending proposal and report (used by the API tests), `--heroes5` adds the Heroes V section with images, `--showcase` adds the extended demo: The Witcher branch and the original Ashen Archipelago world with illustrations and section backgrounds, version history, a move, an approved deletion, rejected and outdated proposals, avatars, threaded discussions with an edited and a deleted comment, resolved and open reports, and pending proposals in the moderation queue. The texts and pictures live in `scripts/demo/`. `LORE_API_URL` points the script at another API address.

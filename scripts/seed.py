@@ -77,30 +77,68 @@ def sign_in(name, password):
     return checked("POST", "/auth/login", {"login": name, "password": password})
 
 
+DEMO_LOGINS = {
+    "admin": "elena_voss",
+    "moderator": "mark_holloway",
+    "user": "anna_lebedeva",
+    "banned": "gold_seller_77",
+    "cartographer": "nina_brandt",
+    "chronicler": "pavel_orlov",
+    "bard": "liam_reyes",
+    "tidewarden": "sofia_marin",
+}
+LEGACY_LOGINS = {"user": "demo_reader"}
+
+
+def legacy_login(key):
+    return LEGACY_LOGINS.get(key, "demo_" + key)
+
+
+def find_user(login, owner):
+    found = checked("GET", "/users?limit=5&q=" + login, None, owner["access_token"])["items"]
+    return next((item for item in found if item["login"].lower() == login.lower()), None)
+
+
+def demo_account(key, owner):
+    login = DEMO_LOGINS[key]
+    password = CONFIG["DEMO_PASSWORD"]
+    status, session = api("POST", "/auth/login", {"login": login, "password": password})
+    if status in (200, 403):
+        return status, session
+    old = legacy_login(key)
+    legacy = find_user(old, owner)
+    if legacy:
+        if legacy["banned"]:
+            checked("DELETE", "/users/" + legacy["id"] + "/ban", None, owner["access_token"])
+        previous = sign_in(old, password)
+        checked("PATCH", "/users/me", {"login": login}, previous["access_token"])
+        if legacy["banned"]:
+            checked("POST", "/users/" + legacy["id"] + "/ban", {}, owner["access_token"])
+    else:
+        checked("POST", "/auth/register", {"login": login, "password": password}, expected=201)
+    return api("POST", "/auth/login", {"login": login, "password": password})
+
+
+def account(key, owner, role="user"):
+    status, session = demo_account(key, owner)
+    if status != 200:
+        raise RuntimeError("Cannot sign in demo account " + DEMO_LOGINS[key] + ": " + str(session))
+    if session["user"]["role"] != role:
+        checked("PUT", "/users/" + session["user"]["id"] + "/role", {"role": role}, owner["access_token"])
+        session = sign_in(DEMO_LOGINS[key], CONFIG["DEMO_PASSWORD"])
+    return session
+
+
 def ensure_users():
     owner = sign_in(CONFIG["SUPERADMIN_LOGIN"], CONFIG["SUPERADMIN_PASSWORD"])
     users = {"superadmin": owner}
-    for role, name in [("admin", "demo_admin"), ("moderator", "demo_moderator"), ("user", "demo_reader")]:
-        status, body = api("POST", "/auth/register", {"login": name, "password": CONFIG["DEMO_PASSWORD"]})
-        if status not in (201, 409):
-            raise RuntimeError("Cannot prepare demo account: " + str(body))
-        session = sign_in(name, CONFIG["DEMO_PASSWORD"])
-        if session["user"]["role"] != role:
-            checked("PUT", "/users/" + session["user"]["id"] + "/role", {"role": role}, owner["access_token"])
-            session = sign_in(name, CONFIG["DEMO_PASSWORD"])
-        users[role] = session
-    status, banned = api(
-        "POST", "/auth/register", {"login": "demo_banned", "password": CONFIG["DEMO_PASSWORD"]}
-    )
-    if status not in (201, 409):
-        raise RuntimeError("Cannot prepare banned demo account")
-    status, session = api(
-        "POST", "/auth/login", {"login": "demo_banned", "password": CONFIG["DEMO_PASSWORD"]}
-    )
+    for role in ("admin", "moderator", "user"):
+        users[role] = account(role, owner, role)
+    status, session = demo_account("banned", owner)
     if status == 200:
         checked("POST", "/users/" + session["user"]["id"] + "/ban", {}, owner["access_token"])
     elif status != 403 or session.get("error") != "user_banned":
-        raise RuntimeError("Cannot sign in banned demo account")
+        raise RuntimeError("Cannot prepare banned demo account: " + str(session))
     return users
 
 
