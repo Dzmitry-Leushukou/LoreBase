@@ -1,12 +1,14 @@
 #pragma once
 #include "shared/api.hpp"
+
 namespace lore {
 class Redis {
-  public:
+public:
     Json::Value command(const std::vector<std::string> &arguments) const;
 };
+
 class Sessions {
-  public:
+public:
     explicit Sessions(Redis redis = {});
     int create(const std::string &user, const std::string &token);
     std::pair<std::string, int> rotate(const std::string &oldToken, const std::string &newToken);
@@ -15,7 +17,8 @@ class Sessions {
     void unban(const std::string &user);
     bool banned(const std::string &user) const;
     bool current(const Identity &identity) const;
-  private:
+
+private:
     Redis redis_;
 };
 }

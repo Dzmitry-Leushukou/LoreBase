@@ -1,5 +1,6 @@
 #pragma once
 #include "shared/redis.hpp"
+
 namespace lore::gateway {
 struct Route {
     std::string service;
@@ -7,6 +8,7 @@ struct Route {
     std::string permission;
     int minimumRole = 1;
 };
+
 Route resolve(const std::string &path, drogon::HttpMethod method);
 Identity authenticate(const Request &request);
 void authorize(const Route &route, const Identity &actor);

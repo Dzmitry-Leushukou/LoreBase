@@ -3,6 +3,7 @@
 #include "shared/database.hpp"
 #include "shared/events.hpp"
 #include <drogon/drogon.h>
+
 namespace lore {
 using Request = drogon::HttpRequestPtr;
 using Reply = std::function<void(const drogon::HttpResponsePtr &)>;

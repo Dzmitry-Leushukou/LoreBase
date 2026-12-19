@@ -1,11 +1,13 @@
 #pragma once
 #include "gateway/stream.hpp"
+
 namespace lore::gateway {
 class Service {
-  public:
+public:
     void install();
     void stop();
-  private:
+
+private:
     StreamProxy streams_;
 };
 }

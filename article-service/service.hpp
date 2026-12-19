@@ -3,12 +3,14 @@
 #include "article-service/proposals.hpp"
 #include <condition_variable>
 #include <thread>
+
 namespace lore::articles {
 class Service {
-  public:
-    Service(Store store,Database db,EventBus &events);
+public:
+    Service(Store store, Database db, EventBus &events);
     void install();
-  private:
+
+private:
     drogon::HttpResponsePtr read(const Request &request);
     Store store_;
     Proposals proposals_;

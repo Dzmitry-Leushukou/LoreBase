@@ -3,14 +3,16 @@
 #include <atomic>
 #include <mutex>
 #include <thread>
+
 namespace lore::gateway {
 class StreamProxy {
-  public:
+public:
     StreamProxy();
     ~StreamProxy();
     void open(const Request &request, const Identity &actor, Reply reply);
     void stop();
-  private:
+
+private:
     struct Connection;
     std::mutex mutex_;
     std::vector<std::shared_ptr<Connection>> connections_;

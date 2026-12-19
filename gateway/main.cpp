@@ -1,5 +1,6 @@
 #include "shared/http.hpp"
 #include "gateway/service.hpp"
+
 int main() {
     try {
         lore::Config config;

@@ -1,11 +1,13 @@
 #include "shared/database.hpp"
 #include <future>
+
 namespace lore {
 Database connectDatabase(const std::string &connection) {
     auto db = drogon::orm::DbClient::newPgClient(connection, 4);
     db->execSqlSync("SELECT 1");
     return db;
 }
+
 void transact(const Database &db, const std::function<void(const Transaction &)> &write) {
     auto committed = std::make_shared<std::promise<bool>>();
     auto result = committed->get_future();
@@ -18,6 +20,7 @@ void transact(const Database &db, const std::function<void(const Transaction &)>
         throw;
     }
     tx.reset();
-    if (!result.get()) throw std::runtime_error("transaction_commit_failed");
+    if (!result.get())
+        throw std::runtime_error("transaction_commit_failed");
 }
 }

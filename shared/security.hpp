@@ -1,5 +1,6 @@
 #pragma once
 #include "shared/api.hpp"
+
 namespace lore {
 std::string randomToken();
 std::string sha256(const std::string &value);
