@@ -5,9 +5,14 @@ import urllib.request
 import uuid
 from pathlib import Path
 
-CONFIG = dict(line.split("=", 1) for line in (Path(__file__).resolve().parents[1] / ".env").read_text().splitlines() if line and not line.startswith("#"))
+CONFIG = dict(
+    line.split("=", 1)
+    for line in (Path(__file__).resolve().parents[1] / ".env").read_text().splitlines()
+    if line and not line.startswith("#")
+)
 BASE_URL = os.environ.get("LORE_TEST_URL", "http://127.0.0.1:" + CONFIG["GATEWAY_PORT"])
 PASSWORD = "LoreTestPassword_2026"
+
 
 def request(method, path, body=None, token=None, headers=None):
     data = None if body is None else json.dumps(body).encode()
@@ -29,11 +34,13 @@ def request(method, path, body=None, token=None, headers=None):
             result = {"error": raw.decode(errors="replace")[:200]}
         return error.code, result
 
+
 def login(name, password=PASSWORD):
     status, result = request("POST", "/auth/login", {"login": name, "password": password})
     if status != 200:
         raise AssertionError("login failed: " + str(status) + " " + str(result))
     return result
+
 
 def register(prefix="test"):
     name = prefix + "_" + uuid.uuid4().hex[:16]
@@ -41,6 +48,7 @@ def register(prefix="test"):
     if status != 201:
         raise AssertionError("registration failed: " + str(status) + " " + str(result))
     return result
+
 
 def root_login():
     return login(CONFIG["SUPERADMIN_LOGIN"], CONFIG["SUPERADMIN_PASSWORD"])
