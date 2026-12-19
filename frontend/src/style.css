@@ -1391,6 +1391,20 @@ footer span {
 .notification.unread {
   border-left: 3px solid #91aa70;
 }
+.notification.unread.warning {
+  border-left-color: #d3a44f;
+}
+.notification.unread.negative {
+  border-left-color: #c9715b;
+}
+.notification.warning .notification-symbol {
+  background: #f8f0df;
+  color: #b0812f;
+}
+.notification.negative .notification-symbol {
+  background: #f8e8e3;
+  color: #b25d48;
+}
 .notification-symbol {
   min-width: 42px;
   max-width: 42px;

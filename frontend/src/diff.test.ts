@@ -31,3 +31,25 @@ describe("plainExcerpt", () => {
     ).toBe("Glass «HL»Harbor«/HL» · The capital · Saltmere");
   });
 });
+import { notificationTone } from "./account";
+describe("notificationTone", () => {
+  const item = (type: string, data: Record<string, unknown> = {}) => ({
+    id: "1",
+    type,
+    object_id: "2",
+    read: false,
+    created_at: "",
+    data,
+  });
+  it("marks refusals red, stale edits amber and the rest green", () => {
+    expect(notificationTone(item("edit_rejected"))).toBe("negative");
+    expect(
+      notificationTone(item("report_resolved", { status: "rejected" })),
+    ).toBe("negative");
+    expect(
+      notificationTone(item("report_resolved", { status: "accepted" })),
+    ).toBe("positive");
+    expect(notificationTone(item("edit_outdated"))).toBe("warning");
+    expect(notificationTone(item("edit_approved"))).toBe("positive");
+  });
+});

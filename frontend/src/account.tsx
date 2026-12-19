@@ -394,6 +394,15 @@ export function MyReports() {
     </>
   );
 }
+export function notificationTone(item: Notification) {
+  if (
+    ["edit_rejected", "ban"].includes(item.type) ||
+    (item.type === "report_resolved" && item.data.status === "rejected")
+  )
+    return "negative";
+  if (item.type === "edit_outdated") return "warning";
+  return "positive";
+}
 export function Notifications() {
   const { t } = useI18n(),
     result = useBatch<Notification>("/notifications?limit=30"),
@@ -441,7 +450,9 @@ export function Notifications() {
         {result.data?.items.map((item) => (
           <article
             className={
-              "notification record panel " + (!item.read ? "unread" : "")
+              "notification record panel " +
+              notificationTone(item) +
+              (!item.read ? " unread" : "")
             }
             key={item.id}
           >
