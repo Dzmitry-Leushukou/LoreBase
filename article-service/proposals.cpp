@@ -139,6 +139,8 @@ void Proposals::emit(const std::string &type, const Identity &actor, const Json:
     data["proposal_id"] = proposal["id"];
     data["title"] = proposal["title"];
     data["node_id"] = proposal["node_id"];
+    data["node_slug"] = proposal["node_slug"];
+    data["language"] = proposal["language"];
     data["self_approval"] = type == "article.edit.approved" && proposal["author_id"] == actor.id;
     data["reason"] = proposal["resolution_reason"];
     auto target = type.starts_with("node.") ? proposal["node_id"].asString() : proposal["id"].asString();

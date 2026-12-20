@@ -321,7 +321,12 @@ export function MyEdits() {
             <div>
               <Badge value={item.type} />
               <h3>
-                {item.title || item.node_slug || item.slug || t("proposal")}
+                {item.title ||
+                  (item.node_slug ? (
+                    <NodeName slug={item.node_slug} language={item.language} />
+                  ) : (
+                    item.slug || t("proposal")
+                  ))}
               </h3>
               <DateText value={item.created_at} />
             </div>
@@ -448,12 +453,16 @@ export function Notifications() {
             <div>
               <h3>{t("notification_" + item.type)}</h3>
               {typeof item.data.title === "string" && <p>{item.data.title}</p>}
-              {item.type === "comment_reply" &&
+              {typeof item.data.title !== "string" &&
                 typeof item.data.node_slug === "string" && (
                   <p>
                     <NodeName
                       slug={item.data.node_slug}
-                      language={String(item.data.language)}
+                      language={
+                        typeof item.data.language === "string"
+                          ? item.data.language
+                          : null
+                      }
                     />
                   </p>
                 )}

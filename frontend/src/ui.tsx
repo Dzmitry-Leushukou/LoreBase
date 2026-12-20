@@ -151,18 +151,21 @@ export function NodeName({
   language,
 }: {
   slug: string;
-  language: string;
+  language?: string | null;
 }) {
+  const { language: interfaceLanguage } = useI18n(),
+    lang =
+      language === "en" || language === "ru" ? language : interfaceLanguage;
   const [title, setTitle] = useState<string | null>(null);
   useEffect(() => {
     let active = true;
-    void loadNodeTitle(slug, language).then((value) => {
+    void loadNodeTitle(slug, lang).then((value) => {
       if (active) setTitle(value);
     });
     return () => {
       active = false;
     };
-  }, [slug, language]);
+  }, [slug, lang]);
   return <>{title || slug}</>;
 }
 export function UserName({ id }: { id: string }) {
