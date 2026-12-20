@@ -439,6 +439,18 @@ def populate(client, users):
                 if current["markdown"] == render(slug, language, 1, urls) and not any(
                     COMPETING_NOTE in (item.get("new_text") or "") for item in edits
                 ):
+                    second = render(slug, language, 2, urls)
+                    print("Showcase: " + slug + " [" + language + "] v2", file=sys.stderr)
+                    accepted = submit(
+                        authors[1],
+                        {
+                            "type": "text_change",
+                            "translation_id": current["translation_id"],
+                            "base_version_id": current["id"],
+                            "markdown": second,
+                        },
+                        missing_images(second),
+                    )
                     competing = submit(
                         "bard",
                         {
@@ -448,7 +460,7 @@ def populate(client, users):
                             "markdown": current["markdown"] + "\n" + COMPETING_NOTE + "\n",
                         },
                     )
-                    ensure(slug, parent, background, language, title, authors)
+                    decide(accepted)
                     decide(competing)
             ensure(slug, parent, background, language, title, authors)
 

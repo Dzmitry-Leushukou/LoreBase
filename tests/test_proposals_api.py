@@ -156,6 +156,8 @@ class ProposalApiTests(unittest.TestCase):
             )
         self.assertEqual({item["id"] for item in proposals}, {item["id"] for item in leased})
         self.assertNotEqual(leased[0]["id"], leased[1]["id"])
+        again = checked("POST", "/moderation/proposals/next", {}, self.moderators[0]["access_token"])
+        self.assertEqual(leased[0]["id"], again["id"])
         self.assert_status(
             409,
             request(
@@ -179,17 +181,17 @@ class ProposalApiTests(unittest.TestCase):
                 self.moderators[0]["access_token"],
             ),
         )
+        checked(
+            "POST",
+            "/moderation/proposals/" + leased[1]["id"] + "/reject",
+            {},
+            self.moderators[1]["access_token"],
+        )
         reissued = checked("POST", "/moderation/proposals/next", {}, self.moderators[1]["access_token"])
         self.assertEqual(leased[0]["id"], reissued["id"])
         checked(
             "POST",
             "/moderation/proposals/" + reissued["id"] + "/reject",
-            {},
-            self.moderators[1]["access_token"],
-        )
-        checked(
-            "POST",
-            "/moderation/proposals/" + leased[1]["id"] + "/reject",
             {},
             self.moderators[1]["access_token"],
         )

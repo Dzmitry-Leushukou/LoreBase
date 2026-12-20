@@ -383,9 +383,13 @@ Json::Value Proposals::next(const Identity &actor) {
                 SELECT id
                 FROM edit_proposals
                 WHERE status_id=1
-                    AND (lease_until IS NULL OR lease_until<=now())
+                    AND (
+                        lease_until IS NULL
+                            OR lease_until<=now()
+                            OR moderator_id=$1::uuid
+                    )
                     AND (author_id<>$1::uuid OR $2::boolean)
-                ORDER BY created_at, id
+                ORDER BY COALESCE(moderator_id=$1::uuid AND lease_until>now(), false) DESC, created_at, id
                 FOR UPDATE SKIP LOCKED
                 LIMIT 1
             ) UPDATE edit_proposals p

@@ -151,6 +151,7 @@ def take_for_review(proposal_id, moderator_token):
     reviewer = checked("GET", "/users/me", token=moderator_token)["id"]
     if current.get("moderator_id") == reviewer and current.get("lease_until"):
         return
+    skipped = set()
     while True:
         status, leased = api("POST", "/moderation/proposals/next", {}, moderator_token)
         if status == 204:
@@ -161,6 +162,9 @@ def take_for_review(proposal_id, moderator_token):
             raise RuntimeError("Cannot take the next moderation item: " + str(leased))
         if leased["id"] == proposal_id:
             return
+        if leased["id"] in skipped:
+            raise RuntimeError("Review proposal " + leased["id"] + " and rerun the seed.")
+        skipped.add(leased["id"])
 
 
 def submit_and_approve(payload, author_token, moderator_token):
@@ -484,16 +488,16 @@ def main():
         import seed_heroes5
 
         heroes = seed_heroes5.populate(sys.modules[__name__], users)
-    showcase = None
-    if options.showcase and not options.users_only:
-        import seed_showcase
-
-        showcase = seed_showcase.populate(sys.modules[__name__], users)
     folklore = None
     if options.folklore and not options.users_only:
         import seed_folklore
 
         folklore = seed_folklore.populate(sys.modules[__name__], users)
+    showcase = None
+    if options.showcase and not options.users_only:
+        import seed_showcase
+
+        showcase = seed_showcase.populate(sys.modules[__name__], users)
     report = None if options.users_only else seed_discussion(users, not options.published_only)
     pending = None if options.users_only or options.published_only else seed_pending(users)
     print(

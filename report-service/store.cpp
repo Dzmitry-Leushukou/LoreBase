@@ -148,8 +148,12 @@ Json::Value Store::next(const Identity &actor) {
                 SELECT id
                 FROM reports
                 WHERE status_id IN (1, 2)
-                    AND (lease_until IS NULL OR lease_until<=now())
-                ORDER BY created_at, id
+                    AND (
+                        lease_until IS NULL
+                            OR lease_until<=now()
+                            OR moderator_id=$1::uuid
+                    )
+                ORDER BY COALESCE(moderator_id=$1::uuid AND lease_until>now(), false) DESC, created_at, id
                 FOR UPDATE SKIP LOCKED
                 LIMIT 1
             ) UPDATE reports r

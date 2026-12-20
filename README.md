@@ -32,7 +32,7 @@ Backend: six C++20 services on Drogon, PostgreSQL, Redis, RabbitMQ and MinIO. Fr
     <td><img src="docs/screenshots/search.png" alt="Search"></td>
   </tr>
   <tr>
-    <td><b>Moderation.</b> Proposals and reports come in the order they were sent. Taking one reserves it for 30 minutes so two moderators never review the same item.</td>
+    <td><b>Moderation.</b> Proposals and reports come in the order they were sent. Taking one reserves it for 30 minutes so two moderators never review the same item. A moderator who reloads the page gets the same item back.</td>
     <td><b>Search.</b> Full-text search in both languages. You can narrow it to one branch of the tree.</td>
   </tr>
   <tr>

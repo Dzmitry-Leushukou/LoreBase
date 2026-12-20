@@ -100,6 +100,8 @@ class CommentsReportsTests(unittest.TestCase):
                 )
             )
         self.assertEqual({x["id"] for x in reports}, {x["id"] for x in leased})
+        again = checked("POST", "/moderation/reports/next", {}, self.reviewers[0]["access_token"])
+        self.assertEqual(leased[0]["id"], again["id"])
         route = "/moderation/reports/" + leased[0]["id"] + "/resolve"
         self.assertEqual(
             409, request("POST", route, {"accepted": True}, self.reviewers[1]["access_token"])[0]
@@ -130,18 +132,18 @@ class CommentsReportsTests(unittest.TestCase):
         self.assertEqual(
             409, request("POST", route, {"accepted": True}, self.reviewers[0]["access_token"])[0]
         )
+        checked(
+            "POST",
+            "/moderation/reports/" + leased[1]["id"] + "/resolve",
+            {"accepted": True},
+            self.reviewers[1]["access_token"],
+        )
         reissued = checked("POST", "/moderation/reports/next", {}, self.reviewers[1]["access_token"])
         self.assertEqual(leased[0]["id"], reissued["id"])
         checked(
             "POST",
             route,
             {"accepted": False, "reason": "Duplicate report"},
-            self.reviewers[1]["access_token"],
-        )
-        checked(
-            "POST",
-            "/moderation/reports/" + leased[1]["id"] + "/resolve",
-            {"accepted": True},
             self.reviewers[1]["access_token"],
         )
         deadline = time.monotonic() + 10
