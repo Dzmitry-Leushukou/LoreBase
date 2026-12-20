@@ -43,6 +43,7 @@ ENGLISH = {
 def populate(client, users):
     admin = users["admin"]["access_token"]
     translator = client.account("translator", users["superadmin"])["access_token"]
+    editor = client.account("bard", users["superadmin"])["access_token"]
     reviewer = users["moderator"]["access_token"]
     pending = {}
     storage_port = os.environ.get("MINIO_PORT", client.CONFIG.get("MINIO_PORT", "9000"))
@@ -147,8 +148,8 @@ def populate(client, users):
         print("Heroes V: " + slug + " [" + language + "]", file=sys.stderr)
         publish(payload, attachments, author)
 
-    upsert("heroes-of-might-and-magic", None, "Герои Меча и Магии", background=True)
-    upsert("heroes-of-might-and-magic", None, "Heroes of Might and Magic", "en")
+    upsert("heroes-of-might-and-magic", None, "Герои Меча и Магии", background=True, author=editor)
+    upsert("heroes-of-might-and-magic", None, "Heroes of Might and Magic", "en", author=editor)
     for slug, parent, title in ARTICLES:
         upsert(slug, parent, title)
     for slug, parent, _ in ARTICLES:
@@ -157,7 +158,7 @@ def populate(client, users):
             parent,
             ENGLISH[slug],
             "en",
-            author=admin if slug in ("heroes-v", "light-elves") else translator,
+            author=editor if slug in ("heroes-v", "light-elves") else translator,
         )
     return {
         "published_versions": changed,

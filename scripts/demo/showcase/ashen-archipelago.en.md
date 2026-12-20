@@ -1,6 +1,6 @@
 # The Ashen Archipelago
 
-The Ashen Archipelago is an original setting created for this atlas: a chain of volcanic islands where ash falls like snow, lanterns never go out and the sea keeps the oldest secrets.
+The Ashen Archipelago is an original setting created for this wiki: a chain of volcanic islands where ash falls like snow, lanterns never go out and the sea keeps the oldest secrets.
 
 ## At a glance
 

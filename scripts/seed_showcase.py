@@ -345,14 +345,16 @@ def populate(client, users):
         client.take_for_review(proposal["id"], reviewer["access_token"])
 
     def decide(proposal, approve=True, reason=""):
-        lease(proposal)
-        action = "approve" if approve else "reject"
-        resolved = client.checked(
-            "POST",
-            "/moderation/proposals/" + proposal["id"] + "/" + action,
-            {"reason": reason},
-            reviewer["access_token"],
-        )
+        resolved = client.checked("GET", "/proposals/" + proposal["id"], token=reviewer["access_token"])
+        if resolved["status"] == "pending":
+            lease(proposal)
+            action = "approve" if approve else "reject"
+            resolved = client.checked(
+                "POST",
+                "/moderation/proposals/" + proposal["id"] + "/" + action,
+                {"reason": reason},
+                reviewer["access_token"],
+            )
         summary[
             {"approved": "published", "rejected": "rejected", "outdated": "outdated"}[resolved["status"]]
         ] += 1

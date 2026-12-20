@@ -178,16 +178,16 @@ ARTICLES = [
         None,
         "The Witcher",
         "Ведьмак",
-        "A living atlas of the Continent. Explore [[witcher-characters]] and the stories of its people.",
-        "Живая энциклопедия Континента. Истории героев, чудовищ и древней магии.",
+        "The world of the books by Andrzej Sapkowski and the games by CD Projekt Red. Start with [[witcher-characters]].",
+        "Мир книг Анджея Сапковского и игр CD Projekt Red. Начните с [[witcher-characters]].",
     ),
     (
         "witcher-characters",
         "the-witcher",
         "Characters",
         "Персонажи",
-        "Witchers, sorceresses and rulers shape the Continent. Meet [[geralt-of-rivia]].",
-        "Ведьмаки, чародейки и правители меняют судьбу Континента.",
+        "Witchers, sorceresses and kings of the Continent. Start with [[geralt-of-rivia]].",
+        "Ведьмаки, чародейки и короли Континента. Начните с [[geralt-of-rivia]].",
     ),
     (
         "geralt-of-rivia",
@@ -210,34 +210,44 @@ ARTICLES = [
         None,
         "Heroes of Might and Magic",
         "Герои Меча и Магии",
-        "An atlas of enchanted kingdoms, ancient dragons and strategic adventure. Explore [[heroes-factions]].",
-        "Энциклопедия волшебных королевств, древних драконов и великих сражений.",
+        "Articles about the Heroes of Might and Magic series: towns, creatures and heroes. See [[heroes-factions]].",
+        "Статьи о серии Heroes of Might and Magic: города, существа и герои. См. [[heroes-factions]].",
     ),
     (
         "heroes-factions",
         "heroes-of-might-and-magic",
         "Factions",
         "Фракции",
-        "Each faction brings a distinct army and a different approach to adventure. The [[rampart]] shelters forest guardians.",
-        "Каждая фракция обладает своей армией и традициями. Лесные защитники живут в Оплоте.",
+        "Each faction has its own town, creatures and heroes. The forest faction is the [[rampart]].",
+        "У каждой фракции свой город, существа и герои. Лесная фракция — [[rampart]].",
     ),
     (
         "rampart",
         "heroes-factions",
         "Rampart",
         "Оплот",
-        "The Rampart is home to elves, unicorns and green dragons. Its forest settlements value patience and harmony.",
-        "Оплот — дом эльфов, единорогов и зелёных драконов. Драконы защищают древние леса.",
+        "Rampart is the forest town of Heroes of Might and Magic III: elves, dendroids, unicorns and green dragons.",
+        "Оплот — лесной город из Heroes of Might and Magic III: эльфы, дендроиды, единороги и зелёные драконы.",
     ),
     (
         "green-dragons",
         "rampart",
         "Green Dragons",
         "Зелёные драконы",
-        "Green dragons defend the forests with their powerful breath and ancient wisdom.",
-        "Зелёные драконы защищают леса своим мощным дыханием и древней мудростью.",
+        "Green dragons are the level 7 creatures of the Rampart. Their breath hits the target and the creature right behind it.",
+        "Зелёные драконы — существа седьмого уровня Оплота. Их дыхание бьёт по цели и по существу прямо за ней.",
     ),
 ]
+
+
+WITCHER_SLUGS = {"the-witcher", "witcher-characters", "geralt-of-rivia", "kaer-morhen"}
+
+
+def article_author(users, slug):
+    key = "tidewarden" if slug in WITCHER_SLUGS else "storyteller"
+    if key not in users:
+        users[key] = account(key, users["superadmin"])
+    return users[key]["access_token"]
 
 
 def seed_articles(users):
@@ -265,7 +275,7 @@ def seed_articles(users):
                 payload.update({"type": "new_article" if parent else "new_root", "slug": slug})
                 if parent:
                     payload["parent_id"] = checked("GET", "/nodes/" + parent)["id"]
-            submit_and_approve(payload, users["user"]["access_token"], users["moderator"]["access_token"])
+            submit_and_approve(payload, article_author(users, slug), users["moderator"]["access_token"])
             seed_history(
                 users, slug, language, checked("GET", "/nodes/" + slug + "/translations/" + language)
             )
@@ -276,11 +286,18 @@ def seed_articles(users):
 def seed_history(users, slug, language, current):
     if slug not in ("geralt-of-rivia", "rampart"):
         return
-    heading, note = (
-        ("Field notes", "Community researchers continue to improve this article.")
-        if language == "en"
-        else ("Заметки исследователей", "Участники сообщества уточняют сведения и дополняют эту статью.")
-    )
+    heading, note = {
+        ("geralt-of-rivia", "en"): ("Horse", "Geralt calls every horse he owns Roach."),
+        ("geralt-of-rivia", "ru"): ("Лошадь", "Всех своих лошадей Геральт зовёт Плотвой."),
+        ("rampart", "en"): (
+            "First appearance",
+            "Rampart first appeared in Heroes of Might and Magic III in 1999.",
+        ),
+        ("rampart", "ru"): (
+            "Первое появление",
+            "Оплот впервые появился в Heroes of Might and Magic III в 1999 году.",
+        ),
+    }[(slug, language)]
     if "## " + heading in current["markdown"]:
         return
     update = {
@@ -289,7 +306,7 @@ def seed_history(users, slug, language, current):
         "base_version_id": current["id"],
         "markdown": current["markdown"] + "\n## " + heading + "\n\n" + note + "\n",
     }
-    submit_and_approve(update, users["user"]["access_token"], users["moderator"]["access_token"])
+    submit_and_approve(update, article_author(users, slug), users["moderator"]["access_token"])
 
 
 def own_items(path, token):
@@ -302,7 +319,7 @@ def own_items(path, token):
 
 
 def seed_pending(users):
-    marker = "A field report awaiting community review."
+    marker = "His medallion vibrates when magic is near."
     own = own_items("/users/me/edits?limit=100", users["user"]["access_token"])
     for item in own:
         if item["status"] == "pending" and marker in (item.get("new_text") or ""):
