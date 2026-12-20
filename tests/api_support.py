@@ -1,5 +1,6 @@
 import json
 import os
+import time
 import urllib.error
 import urllib.request
 import uuid
@@ -14,7 +15,7 @@ BASE_URL = os.environ.get("LORE_TEST_URL", "http://127.0.0.1:" + CONFIG["GATEWAY
 PASSWORD = "LoreTestPassword_2026"
 
 
-def request(method, path, body=None, token=None, headers=None):
+def request(method, path, body=None, token=None, headers=None, retry=True):
     data = None if body is None else json.dumps(body).encode()
     values = {"Content-Type": "application/json"}
     if token:
@@ -32,6 +33,9 @@ def request(method, path, body=None, token=None, headers=None):
             result = json.loads(raw)
         except ValueError:
             result = {"error": raw.decode(errors="replace")[:200]}
+        if error.code == 429 and result.get("error") == "rate_limit_exceeded" and retry:
+            time.sleep(min(60, max(1, int(error.headers.get("Retry-After", "60")))))
+            return request(method, path, body, token, headers, False)
         return error.code, result
 
 
