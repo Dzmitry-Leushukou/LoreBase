@@ -9,7 +9,6 @@ import {
 } from "react-router-dom";
 import {
   Bell,
-  BookOpen,
   Compass,
   FilePenLine,
   Flag,
@@ -224,8 +223,6 @@ export function App() {
             {t("createUniverse")}
           </Link>
           <div className="sidebar-bottom">
-            <BookOpen size={23} />
-            <p>{t("footer")}</p>
             {session && (
               <button onClick={logout}>
                 <LogOut size={16} />

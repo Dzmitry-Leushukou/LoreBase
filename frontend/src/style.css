@@ -287,16 +287,17 @@ pre {
   font-size: 11px;
   font-weight: 650;
 }
-.sidebar-bottom {
+.sidebar > * {
   flex-shrink: 0;
-  padding-top: 22px;
+}
+.sidebar {
+  scrollbar-width: thin;
+}
+.sidebar-bottom {
   margin-top: auto;
   color: #9aa394;
-  padding: 0 13px;
+  padding: 22px 13px 0;
   font-size: 11px;
-}
-.sidebar-bottom p {
-  max-width: 130px;
 }
 .sidebar-bottom button {
   font-size: 11px;
@@ -490,14 +491,6 @@ footer span {
   height: 111px;
   right: 20px;
   background: #42644f;
-}
-.art-label {
-  position: absolute;
-  right: 128px;
-  bottom: 24px;
-  font-size: 9px;
-  letter-spacing: 0.18em;
-  color: #80916f;
 }
 .section-heading {
   display: flex;

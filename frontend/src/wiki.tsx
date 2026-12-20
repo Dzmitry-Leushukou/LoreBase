@@ -63,7 +63,6 @@ export function Home() {
           <div className="mountain back" />
           <div className="mountain middle" />
           <div className="mountain front" />
-          <div className="art-label">LB · ∞</div>
         </div>
       </section>
       <section id="worlds">
