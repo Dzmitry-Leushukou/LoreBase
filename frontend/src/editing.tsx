@@ -5,16 +5,7 @@ import {
   useParams,
   useSearchParams,
 } from "react-router-dom";
-import {
-  Check,
-  Clock,
-  Eye,
-  FileImage,
-  ImagePlus,
-  PenLine,
-  Plus,
-  X,
-} from "lucide-react";
+import { Check, Clock, Eye, ImagePlus, PenLine, Plus, X } from "lucide-react";
 import { api, ApiError, imageFormat, upload } from "./api";
 import { useAuth } from "./App";
 import { useI18n } from "./i18n";
@@ -263,11 +254,7 @@ export function Editor() {
     return <ErrorMessage error={current.error || node.error} />;
   return (
     <>
-      <PageHeading
-        eyebrow="editorEyebrow"
-        title="editorTitle"
-        description="editorDescription"
-      />
+      <PageHeading title="editorTitle" description="editorDescription" />
       <form className="editor-form" onSubmit={prevent(() => void submit())}>
         <fieldset className="editor-fields" disabled={!!created || action.busy}>
           <div className="editor-top panel">
@@ -564,7 +551,7 @@ export function ProposalPage() {
   if (!value) return null;
   return (
     <>
-      <PageHeading title="proposal" description="proposalDescription" />
+      <PageHeading title="proposal" />
       {value.status === "pending" && (
         <div className="notice success">{t("proposalSubmitted")}</div>
       )}
@@ -648,7 +635,6 @@ export function ReportForm() {
     <>
       <PageHeading
         title={type === "node_deletion" ? "requestDeletion" : "report"}
-        description="reportDescription"
       />
       <form
         className="panel narrow"
@@ -805,7 +791,7 @@ export function Moderation() {
   const item = tab === "proposals" ? proposal : report;
   return (
     <>
-      <PageHeading title="moderation" description="moderationDescription" />
+      <PageHeading title="moderation" />
       <div className="tabs">
         <button
           className={tab === "proposals" ? "active" : ""}

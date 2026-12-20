@@ -5,11 +5,10 @@ import {
   Bell,
   Check,
   ImagePlus,
-  ShieldCheck,
   Trash2,
   UserRound,
 } from "lucide-react";
-import { api, getSession, imageFormat, setSession, upload } from "./api";
+import { api, imageFormat, setSession, upload } from "./api";
 import { useAuth } from "./App";
 import { useI18n } from "./i18n";
 import {
@@ -52,21 +51,8 @@ export function Auth({ register = false }: { register?: boolean }) {
   }, [location.pathname]);
   return (
     <div className="auth-layout">
-      <div className="auth-story">
-        <div className="eyebrow">{t("brand")}</div>
-        <h1>{t("homeTitle")}</h1>
-        <p>{t("communityDescription")}</p>
-        <div className="auth-orbit">
-          <span />
-          <span />
-          <span />
-        </div>
-      </div>
       <div className="auth-form panel">
-        <PageHeading
-          title={register ? "register" : "loginHeading"}
-          description="authDescription"
-        />
+        <PageHeading title={register ? "register" : "loginHeading"} />
         <form
           onSubmit={prevent(
             () =>
@@ -160,7 +146,7 @@ export function Profile() {
   }
   return (
     <>
-      <PageHeading title="profile" description="profileDescription" />
+      <PageHeading title="profile" />
       <div className="profile-panel panel">
         <div className="profile-identity">
           {user.avatar_url || user.avatar ? (
@@ -312,7 +298,7 @@ export function MyEdits() {
     result = useBatch<Proposal>("/users/me/edits?limit=15");
   return (
     <>
-      <PageHeading title="myEdits" description="myEditsDescription" />
+      <PageHeading title="myEdits" />
       <Link className="button primary" to="/edit?type=new_root">
         {t("createUniverse")}
       </Link>
@@ -356,7 +342,7 @@ export function MyReports() {
     result = useBatch<Report>("/reports/me?limit=15");
   return (
     <>
-      <PageHeading title="myReports" description="myReportsDescription" />
+      <PageHeading title="myReports" />
       {result.loading ? (
         <Loading />
       ) : (
@@ -435,12 +421,7 @@ export function Notifications() {
   }
   return (
     <>
-      <PageHeading title="notifications">
-        <span className="live-pill">
-          <span />
-          {t("live")}
-        </span>
-      </PageHeading>
+      <PageHeading title="notifications" />
       <ErrorMessage error={action.error} />
       {result.loading && !result.data ? (
         <Loading />
@@ -623,7 +604,7 @@ export function People() {
   }
   return (
     <>
-      <PageHeading title="people" description="peopleDescription" />
+      <PageHeading title="people" />
       <div className="people-layout">
         <div className="panel people-list">
           <Field label="lookup">
@@ -844,7 +825,7 @@ export function AuditPage() {
     result = useBatch<Audit>("/audit?limit=30");
   return (
     <>
-      <PageHeading title="audit" description="auditDescription" />
+      <PageHeading title="audit" />
       {result.loading ? (
         <Loading />
       ) : (

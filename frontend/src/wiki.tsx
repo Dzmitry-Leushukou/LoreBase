@@ -8,19 +8,15 @@ import {
 import {
   ArrowRight,
   ArrowUpRight,
-  BookOpen,
   ChevronRight,
   Clock3,
   Feather,
   Globe2,
-  Map,
   Search as SearchIcon,
 } from "lucide-react";
 import { api, ApiError } from "./api";
 import { useI18n } from "./i18n";
-import { useAuth } from "./App";
 import {
-  Badge,
   DateText,
   LoadMore,
   DiffView,
@@ -40,41 +36,12 @@ import {
 import type { Article, Batch, Diff, Node, Version } from "./types";
 import { Discussion } from "./discussion";
 export function Home() {
-  const { t, language } = useI18n(),
+  const { language } = useI18n(),
     roots = useData<Batch<Node>>("/nodes?lang=" + language);
   return (
     <>
-      <section className="home-hero">
-        <div className="hero-copy">
-          <div className="eyebrow">{t("homeEyebrow")}</div>
-          <h1>{t("homeTitle")}</h1>
-          <p>{t("homeDescription")}</p>
-          <a className="button primary" href="#worlds">
-            {t("browseWorlds")}
-            <ArrowRight size={18} />
-          </a>
-          <Link className="hero-secondary" to="/edit?type=new_root">
-            {t("createUniverse")}
-            <ArrowUpRight size={16} />
-          </Link>
-        </div>
-        <div className="atlas-art" aria-hidden="true">
-          <div className="orbit one" />
-          <div className="orbit two" />
-          <div className="mountain back" />
-          <div className="mountain middle" />
-          <div className="mountain front" />
-        </div>
-      </section>
       <section id="worlds">
-        <div className="section-heading">
-          <div>
-            <div className="eyebrow">{t("featured")}</div>
-            <h2>{t("worldsHeading")}</h2>
-            <p>{t("worldsDescription")}</p>
-          </div>
-          <Globe2 size={29} />
-        </div>
+        <PageHeading title="universes" />
         {roots.loading ? (
           <Loading />
         ) : (
@@ -105,52 +72,21 @@ export function Home() {
                     : undefined
                 }
                 aria-hidden="true"
-              >
-                <span className="world-number">
-                  {String(index + 1).padStart(2, "0")}
-                </span>
-                {!world.background_url && (
-                  <>
-                    <div className="world-sun" />
-                    <div className="world-mountain far" />
-                    <div className="world-mountain near" />
-                  </>
-                )}
-                <BookOpen size={28} />
-              </div>
+              ></div>
               <div className="world-copy">
-                <div className="eyebrow">{t("world")}</div>
                 <h3>{world.title || world.slug}</h3>
-                <span>
-                  {t("exploreWorld")}
-                  <ArrowUpRight size={19} />
-                </span>
               </div>
             </Link>
           ))}
         </div>
         {roots.data && !roots.data.items.length && <Empty text="noUniverses" />}
       </section>
-      <section className="community-banner">
-        <div className="community-icon">
-          <Feather size={34} />
-        </div>
-        <div>
-          <h2>{t("communityTitle")}</h2>
-          <p>{t("communityDescription")}</p>
-        </div>
-        <Link className="button secondary" to="/edit?type=new_root">
-          {t("createUniverse")}
-          <ArrowRight size={17} />
-        </Link>
-      </section>
     </>
   );
 }
 export function Wiki() {
   const { slug = "", lang = "en" } = useParams(),
-    { t } = useI18n(),
-    { session } = useAuth();
+    { t } = useI18n();
   const node = useData<Node>("/nodes/" + slug + "?lang=" + lang),
     article = useData<Article>("/nodes/" + slug + "/translations/" + lang),
     children = useData<Batch<Node>>(
@@ -197,9 +133,6 @@ export function Wiki() {
           ))}
         </nav>
         <div className="article-heading">
-          <div className="eyebrow">
-            {t((value.breadcrumbs?.length ?? 0) > 1 ? "article" : "world")}
-          </div>
           <div className="title-row">
             <h1>{article.data?.title || value.title || slug}</h1>
             <div
@@ -316,14 +249,10 @@ export function Wiki() {
       </div>
       <aside className="wiki-aside">
         <div className="aside-card">
-          <div className="eyebrow">
-            <Map size={16} />
-            {t("contents")}
-          </div>
+          <h3>{t("navigation")}</h3>
           <WikiTree value={value} lang={lang} />
         </div>
         <div className="aside-card contribute">
-          <Feather size={21} />
           <h3>{t("contribute")}</h3>
           <Link to={"/edit?type=new_article&parent=" + value.id}>
             {t("newArticle")}
@@ -361,7 +290,6 @@ export function Wiki() {
             <ChevronRight size={15} />
           </Link>
         </div>
-        {session && <div className="aside-note">{t("editorDescription")}</div>}
       </aside>
     </div>
   );
@@ -421,7 +349,7 @@ export function History() {
   }, [older, newer]);
   return (
     <>
-      <PageHeading title="history" description="historyDescription" />
+      <PageHeading title="history" />
       <Link className="back-link" to={"/wiki/" + slug + "/" + lang}>
         ← {t("read")}
       </Link>
@@ -581,7 +509,7 @@ export function SearchPage() {
   }, [params, requested]);
   return (
     <>
-      <PageHeading title="searchHeading" description="searchDescription" />
+      <PageHeading title="searchHeading" />
       <form
         className="panel search-form"
         onSubmit={prevent(() =>
@@ -634,9 +562,7 @@ export function SearchPage() {
             key={item.slug + item.language}
             to={"/wiki/" + item.slug + "/" + item.language}
           >
-            <div className="eyebrow">
-              {t("article")} · {t(item.language)}
-            </div>
+            <div className="eyebrow">{t(item.language)}</div>
             <h2>
               {item.title}
               <ArrowUpRight size={20} />

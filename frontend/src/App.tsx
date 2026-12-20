@@ -18,7 +18,6 @@ import {
   ShieldCheck,
   Users,
   ScrollText,
-  UserRound,
   X,
   Plus,
 } from "lucide-react";
@@ -146,10 +145,7 @@ export function App() {
           </button>
           <Link className="brand" to="/">
             <img src="/mark.svg" alt="" />
-            <span>
-              {t("brand")}
-              <small>{t("tagline")}</small>
-            </span>
+            <span>{t("brand")}</span>
           </Link>
           <form className="header-search" onSubmit={preventSearch}>
             <Search size={18} />
@@ -209,7 +205,6 @@ export function App() {
           </div>
         </header>
         <aside className={"sidebar " + (menu ? "open" : "")}>
-          <div className="eyebrow">{t("explore")}</div>
           <nav>
             {nav.map(({ to, label, icon: Icon }) => (
               <NavLink to={to} end={to === "/"} key={to}>
@@ -326,10 +321,6 @@ export function App() {
               element={<div className="empty">{t("notFound")}</div>}
             />
           </Routes>
-          <footer>
-            {t("brand")}
-            <span>{t("footer")}</span>
-          </footer>
         </main>
       </div>
     </AuthContext.Provider>

@@ -26,13 +26,6 @@ export function Discussion({ translation }: { translation: string }) {
   const action = useAction();
   return (
     <section className="discussion">
-      <div className="section-heading">
-        <div>
-          <h2>{t("comments")}</h2>
-          <p>{t("commentsDescription")}</p>
-        </div>
-        <MessageCircle size={24} />
-      </div>
       {session ? (
         <form
           onSubmit={prevent(
@@ -79,8 +72,7 @@ function CommentBatch({
   revision?: number;
   added?: Comment[];
 }) {
-  const { t } = useI18n(),
-    [items, setItems] = useState<Comment[]>([]),
+  const [items, setItems] = useState<Comment[]>([]),
     [cursor, setCursor] = useState<string | null>(null),
     [loaded, setLoaded] = useState(false);
   const action = useAction(),
