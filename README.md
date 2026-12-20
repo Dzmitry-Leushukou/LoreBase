@@ -127,6 +127,8 @@ A node (`nodes`) is one place in the tree. It has one translation per language (
 
 The script starts the stack and checks that every service is healthy. It then runs the C++ tests inside the containers (`event_tests`, `user_tests`, `article_tests`) and the API tests in `tests/test_*_api.py`.
 
+The API tests write to the same databases as the running stack and expect an empty moderation queue. Run them on a fresh stack (`docker compose down -v` first), and run `.\demo.ps1` again afterwards if you want the demo back.
+
 Frontend:
 
 ```powershell
