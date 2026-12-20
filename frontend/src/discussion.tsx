@@ -247,7 +247,7 @@ function CommentItem({
                 {t("remove")}
               </button>
             )}
-            {session && (
+            {session && !own && (
               <Link to={"/report?type=comment&target=" + item.id}>
                 {t("reportComment")}
               </Link>

@@ -1643,6 +1643,18 @@ td pre {
   font-size: 25px;
   margin-bottom: 15px;
 }
+.proposal-field {
+  display: flex;
+  gap: 10px;
+  align-items: baseline;
+  margin: 6px 0;
+  font-size: 13px;
+}
+.proposal-field > span {
+  min-width: 120px;
+  color: var(--muted);
+  font-size: 12px;
+}
 .review-images {
   display: flex;
   gap: 14px;

@@ -279,7 +279,10 @@ export function ErrorMessage({
       <span>
         {t(error instanceof ApiError ? error.code : "unexpectedError")}
       </span>
-      {retry && <button onClick={retry}>{t("retry")}</button>}
+      {retry &&
+        !(error instanceof ApiError && [403, 404].includes(error.status)) && (
+          <button onClick={retry}>{t("retry")}</button>
+        )}
       {close && (
         <button
           className="notice-close"

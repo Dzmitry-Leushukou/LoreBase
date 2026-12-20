@@ -164,6 +164,8 @@
   "moderationDone": "Decision saved.",
   "report": "Report",
   "reportDescription": "Describe the problem for the moderators.",
+  "myReportsDescription": "Reports you have sent and their status.",
+  "myEditsDescription": "Proposals you have submitted and their review status.",
   "submitReport": "Submit report",
   "reportSent": "Your report has been sent.",
   "deletionHint": "Only a node with no children can be deleted. Please explain why it should be removed.",

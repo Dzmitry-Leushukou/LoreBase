@@ -339,11 +339,17 @@ export function Wiki() {
             {t("move")}
             <ChevronRight size={15} />
           </Link>
-          <Link to={"/report?type=node_deletion&target=" + value.id}>
+          <Link
+            to={
+              "/report?type=node_deletion&target=" + value.id + "&slug=" + slug
+            }
+          >
             {t("requestDeletion")}
             <ChevronRight size={15} />
           </Link>
-          <Link to={"/report?type=article&target=" + value.id}>
+          <Link
+            to={"/report?type=article&target=" + value.id + "&slug=" + slug}
+          >
             {t("reportArticle")}
             <ChevronRight size={15} />
           </Link>

@@ -311,7 +311,7 @@ export function MyEdits() {
     result = useBatch<Proposal>("/users/me/edits?limit=15");
   return (
     <>
-      <PageHeading title="myEdits" description="editorDescription" />
+      <PageHeading title="myEdits" description="myEditsDescription" />
       <Link className="button primary" to="/edit?type=new_root">
         {t("createUniverse")}
       </Link>
@@ -355,7 +355,7 @@ export function MyReports() {
     result = useBatch<Report>("/reports/me?limit=15");
   return (
     <>
-      <PageHeading title="myReports" description="reportDescription" />
+      <PageHeading title="myReports" description="myReportsDescription" />
       {result.loading ? (
         <Loading />
       ) : (

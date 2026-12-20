@@ -117,10 +117,15 @@ export function Editor() {
     ),
     node = useData<Node>(
       ["move", "new_translation", "text_change"].includes(type)
-        ? "/nodes/" + nodeSlug
+        ? "/nodes/" + nodeSlug + "?lang=" + interfaceLanguage
         : null,
       { live: false },
     );
+  useEffect(() => {
+    if (type !== "move" || !node.data || params.get("parent")) return;
+    const crumbs = node.data.breadcrumbs || [];
+    setParent(crumbs.length > 1 ? crumbs[crumbs.length - 2].id : "");
+  }, [node.data]);
   useEffect(() => {
     if (current.data) {
       setTitle(current.data.title);
@@ -267,6 +272,12 @@ export function Editor() {
         <fieldset className="editor-fields" disabled={!!created || action.busy}>
           <div className="editor-top panel">
             <Badge value={type} />
+            {node.data && type !== "text_change" && (
+              <p className="proposal-field">
+                <span>{t("article")}</span>
+                {node.data.title || node.data.slug}
+              </p>
+            )}
             {type !== "move" && (
               <div className="two-columns">
                 <Field label="title">
@@ -491,17 +502,21 @@ export function ProposalContent({ value }: { value: Proposal }) {
       </div>
       <h2>{value.title || value.node_slug || value.slug || t("proposal")}</h2>
       {value.node_slug && (
-        <NodeLink slug={value.node_slug} language={value.language} />
+        <p className="proposal-field">
+          <span>{t("article")}</span>
+          <NodeLink slug={value.node_slug} language={value.language} />
+        </p>
       )}
       {value.parent_slug && (
-        <p>
-          {t("parent")}:{" "}
+        <p className="proposal-field">
+          <span>{t("parent")}</span>
           <NodeLink slug={value.parent_slug} language={value.language} />
         </p>
       )}
       {value.type === "move" && !value.parent_slug && (
-        <p>
-          {t("parent")}: {t("rootOption")}
+        <p className="proposal-field">
+          <span>{t("parent")}</span>
+          {t("rootOption")}
         </p>
       )}
       {value.resolution_reason && (
@@ -610,11 +625,18 @@ export function ProposalPage() {
 }
 export function ReportForm() {
   const [params] = useSearchParams(),
-    { t } = useI18n(),
+    { t, language } = useI18n(),
     [reason, setReason] = useState(""),
     [done, setDone] = useState(false);
   const action = useAction(),
-    type = params.get("type") || "article";
+    type = params.get("type") || "article",
+    slug = params.get("slug"),
+    node = useData<Node>(
+      type !== "comment" && slug
+        ? "/nodes/" + slug + "?lang=" + language
+        : null,
+      { live: false },
+    );
   return (
     <>
       <PageHeading
@@ -636,6 +658,17 @@ export function ReportForm() {
         )}
       >
         <Badge value={type} />
+        {node.data && (
+          <p className="proposal-field">
+            <span>{t("article")}</span>
+            <Link
+              className="text-link"
+              to={"/wiki/" + node.data.slug + "/" + language}
+            >
+              {node.data.title || node.data.slug}
+            </Link>
+          </p>
+        )}
         {type === "node_deletion" && <p>{t("deletionHint")}</p>}
         <Field label="reason">
           <textarea
@@ -643,13 +676,16 @@ export function ReportForm() {
             onChange={(e) => setReason(e.target.value)}
             required={type === "node_deletion"}
             maxLength={4000}
+            disabled={done}
           />
         </Field>
         <ErrorMessage error={action.error} />
         {done ? (
           <>
             <Success message="reportSent" />
-            <Link to="/reports">{t("myReports")}</Link>
+            <Link className="button secondary" to="/reports">
+              {t("myReports")}
+            </Link>
           </>
         ) : (
           <Submit busy={action.busy}>{t("submitReport")}</Submit>
