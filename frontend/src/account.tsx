@@ -46,7 +46,9 @@ export function Auth({ register = false }: { register?: boolean }) {
   const action = useAction(),
     location = useLocation();
   useEffect(() => {
-    action.setSuccess("");
+    action.setSuccess(
+      (location.state as { notice?: string } | null)?.notice || "",
+    );
     setPassword("");
   }, [location.pathname]);
   return (
@@ -92,6 +94,7 @@ export function Auth({ register = false }: { register?: boolean }) {
               maxLength={1024}
             />
           </Field>
+          <Success message={action.success} />
           <ErrorMessage error={action.error} />
           <Submit busy={action.busy}>
             {t(register ? "register" : "login")}
@@ -111,7 +114,8 @@ export function Auth({ register = false }: { register?: boolean }) {
 export function Profile() {
   const { id } = useParams(),
     { session } = useAuth(),
-    { t } = useI18n();
+    { t } = useI18n(),
+    navigate = useNavigate();
   const own = !id || id === session?.user.id;
   const result = useData<User>(id ? "/users/" + id : "/users/me", {
       live: !own,
@@ -199,11 +203,11 @@ export function Profile() {
                   );
                   if (value.reauthenticate) {
                     setSession(null);
-                    action.setSuccess("loginAgain");
-                  } else sync(value);
-                  action.setSuccess(
-                    value.reauthenticate ? "loginAgain" : "saved",
-                  );
+                    navigate("/login", { state: { notice: "loginAgain" } });
+                    return;
+                  }
+                  sync(value);
+                  action.setSuccess("saved");
                   setPassword("");
                   setCurrent("");
                 }),
@@ -835,7 +839,7 @@ export function AuditPage() {
         <table>
           <thead>
             <tr>
-              {["created", "author", "action", "target"].map((key) => (
+              {["auditTime", "auditUser", "action", "target"].map((key) => (
                 <th key={key}>{t(key)}</th>
               ))}
             </tr>

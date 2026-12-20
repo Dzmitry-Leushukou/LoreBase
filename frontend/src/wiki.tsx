@@ -161,37 +161,39 @@ export function Wiki() {
             </div>
           )}
         </div>
-        <div className="article-toolbar">
-          <div className="tabs">
-            <button
-              className={tab === "read" ? "active" : ""}
-              onClick={() => setTab("read")}
+        {!missing && (
+          <div className="article-toolbar">
+            <div className="tabs">
+              <button
+                className={tab === "read" ? "active" : ""}
+                onClick={() => setTab("read")}
+              >
+                {t("read")}
+              </button>
+              <button
+                className={tab === "discussion" ? "active" : ""}
+                onClick={() => setTab("discussion")}
+              >
+                {t("discussion")}
+              </button>
+              <Link to={"/history/" + slug + "/" + lang}>{t("history")}</Link>
+            </div>
+            <Link
+              className="button secondary compact"
+              to={
+                "/edit?type=" +
+                (article.data ? "text_change" : "new_translation") +
+                "&slug=" +
+                slug +
+                "&lang=" +
+                lang
+              }
             >
-              {t("read")}
-            </button>
-            <button
-              className={tab === "discussion" ? "active" : ""}
-              onClick={() => setTab("discussion")}
-            >
-              {t("discussion")}
-            </button>
-            <Link to={"/history/" + slug + "/" + lang}>{t("history")}</Link>
+              <Feather size={15} />
+              {t("edit")}
+            </Link>
           </div>
-          <Link
-            className="button secondary compact"
-            to={
-              "/edit?type=" +
-              (article.data ? "text_change" : "new_translation") +
-              "&slug=" +
-              slug +
-              "&lang=" +
-              lang
-            }
-          >
-            <Feather size={15} />
-            {t("edit")}
-          </Link>
-        </div>
+        )}
         {article.loading ? (
           <Loading />
         ) : missing ? (

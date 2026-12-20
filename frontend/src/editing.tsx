@@ -19,6 +19,7 @@ import {
   Field,
   Loading,
   Markdown,
+  NodeName,
   NodePicker,
   ReportTarget,
   PageHeading,
@@ -497,7 +498,14 @@ export function ProposalContent({ value }: { value: Proposal }) {
           {t("author")} <UserName id={value.author_id} />
         </Link>
       </div>
-      <h2>{value.title || value.node_slug || value.slug || t("proposal")}</h2>
+      <h2>
+        {value.title ||
+          (value.node_slug ? (
+            <NodeName slug={value.node_slug} language={value.language} />
+          ) : (
+            value.slug || t("proposal")
+          ))}
+      </h2>
       {value.node_slug && (
         <p className="proposal-field">
           <span>{t("article")}</span>
@@ -588,32 +596,34 @@ export function ProposalPage() {
               />
             </label>
           ))}
-        {value.status === "pending" && session?.user.id === value.author_id && (
-          <label className="button secondary">
-            <ImagePlus size={17} />
-            {t("attachToProposal")}
-            <input
-              className="file-input"
-              type="file"
-              aria-label={t("attachToProposal")}
-              accept="image/png,image/jpeg,image/webp"
-              onChange={(e) => {
-                const file = e.target.files?.[0];
-                if (file)
-                  void action.run(async () => {
-                    const image = await api<{ url: string }>(
-                      "/proposals/" + value.id + "/images",
-                      "POST",
-                      { size: file.size, format: imageFormat(file) },
-                    );
-                    await upload(image.url, file);
-                    result.reload();
-                    action.setSuccess("imageAttached");
-                  });
-              }}
-            />
-          </label>
-        )}
+        {value.status === "pending" &&
+          value.type !== "move" &&
+          session?.user.id === value.author_id && (
+            <label className="button secondary">
+              <ImagePlus size={17} />
+              {t("attachToProposal")}
+              <input
+                className="file-input"
+                type="file"
+                aria-label={t("attachToProposal")}
+                accept="image/png,image/jpeg,image/webp"
+                onChange={(e) => {
+                  const file = e.target.files?.[0];
+                  if (file)
+                    void action.run(async () => {
+                      const image = await api<{ url: string }>(
+                        "/proposals/" + value.id + "/images",
+                        "POST",
+                        { size: file.size, format: imageFormat(file) },
+                      );
+                      await upload(image.url, file);
+                      result.reload();
+                      action.setSuccess("imageAttached");
+                    });
+                }}
+              />
+            </label>
+          )}
         <ErrorMessage error={action.error} />
         <Success message={action.success} />
       </div>

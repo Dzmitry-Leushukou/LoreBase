@@ -293,6 +293,23 @@ Json::Value Proposals::create(const Identity &actor, const Json::Value &input) {
                         409, "cannot_move_into_descendant"
                     );
             }
+            if (type == "move")
+                ensure(
+                    !exists(
+                        tx, R"sql(
+                            SELECT n.id
+                            FROM nodes n
+                            LEFT JOIN nodes p ON p.id=NULLIF($2,'')::uuid
+                            WHERE n.id=$1::uuid
+                                AND (
+                                    (p.id IS NULL AND nlevel(n.path)=1)
+                                    OR p.path=subpath(n.path,0,nlevel(n.path)-1)
+                                )
+                        )sql",
+                        nodeId, parent
+                    ),
+                    409, "move_to_same_parent"
+                );
             int languageId = 0;
             if (!language.empty()) {
                 auto rows = tx->execSqlSync("SELECT id FROM languages WHERE code=$1", language);
