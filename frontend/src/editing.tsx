@@ -641,12 +641,9 @@ export function ReportForm() {
   const action = useAction(),
     type = params.get("type") || "article",
     slug = params.get("slug"),
-    node = useData<Node>(
-      type !== "comment" && slug
-        ? "/nodes/" + slug + "?lang=" + language
-        : null,
-      { live: false },
-    );
+    node = useData<Node>(slug ? "/nodes/" + slug + "?lang=" + language : null, {
+      live: false,
+    });
   return (
     <>
       <PageHeading
@@ -677,6 +674,12 @@ export function ReportForm() {
             >
               {node.data.title || node.data.slug}
             </Link>
+          </p>
+        )}
+        {type === "comment" && params.get("author") && (
+          <p className="proposal-field">
+            <span>{t("commentAuthor")}</span>
+            <UserName id={params.get("author") || ""} />
           </p>
         )}
         {type === "node_deletion" && <p>{t("deletionHint")}</p>}
@@ -772,6 +775,13 @@ export function Moderation() {
           setProposal(null);
         }
         if (tab === "reports" && report) {
+          if (
+            accepted &&
+            report.type === "comment" &&
+            report.target_details &&
+            !report.target_details.deleted
+          )
+            await api("/comments/" + report.target_id, "DELETE");
           await api("/moderation/reports/" + report.id + "/resolve", "POST", {
             accepted,
             reason,
@@ -854,6 +864,20 @@ export function Moderation() {
                   <blockquote>{report.target_details.text}</blockquote>
                 )}
                 {report.target_details?.deleted && <p>{t("deletedComment")}</p>}
+                {report.target_details?.author_id && (
+                  <Link
+                    className="text-link"
+                    to={"/profile/" + report.target_details.author_id}
+                  >
+                    {t("commentAuthor")}{" "}
+                    <UserName id={report.target_details.author_id} />
+                  </Link>
+                )}
+                {report.type === "comment" &&
+                  report.target_details &&
+                  !report.target_details.deleted && (
+                    <p>{t("acceptCommentHint")}</p>
+                  )}
                 <Link
                   className="text-link"
                   to={"/profile/" + report.reporter_id}

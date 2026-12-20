@@ -89,6 +89,7 @@ export interface Report {
     title?: string;
     titles?: Record<string, string>;
     text?: string;
+    author_id?: string;
     deleted?: boolean;
     article?: { slug: string; language: string; title?: string };
   };

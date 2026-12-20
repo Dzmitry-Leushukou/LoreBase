@@ -373,7 +373,7 @@ export function MyReports() {
                 <ReportTarget report={item} />
               </p>
               {item.resolution_reason && (
-                <p>
+                <p className="muted">
                   {t("decision")}: {item.resolution_reason}
                 </p>
               )}
@@ -463,6 +463,15 @@ export function Notifications() {
             <div>
               <h3>{t("notification_" + item.type)}</h3>
               {typeof item.data.title === "string" && <p>{item.data.title}</p>}
+              {item.type === "comment_reply" &&
+                typeof item.data.node_slug === "string" && (
+                  <p>
+                    <NodeName
+                      slug={item.data.node_slug}
+                      language={String(item.data.language)}
+                    />
+                  </p>
+                )}
               {typeof item.data.reason === "string" && item.data.reason && (
                 <p>{item.data.reason}</p>
               )}
@@ -478,7 +487,11 @@ export function Notifications() {
                   <Link
                     className="text-link"
                     to={
-                      "/wiki/" + item.data.node_slug + "/" + item.data.language
+                      "/wiki/" +
+                      item.data.node_slug +
+                      "/" +
+                      item.data.language +
+                      "#discussion"
                     }
                   >
                     {t("comment")}

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useParams } from "react-router-dom";
 import { MessageCircle, Reply, Trash2, Pencil } from "lucide-react";
 import { api } from "./api";
 import { useAuth } from "./App";
@@ -176,6 +176,7 @@ function CommentItem({
     [confirm, setConfirm] = useState(false);
   const action = useAction(),
     own = session?.user.id === item.author_id,
+    { slug = "" } = useParams(),
     moderator =
       session &&
       ["moderator", "admin", "superadmin"].includes(session.user.role);
@@ -248,7 +249,16 @@ function CommentItem({
               </button>
             )}
             {session && !own && (
-              <Link to={"/report?type=comment&target=" + item.id}>
+              <Link
+                to={
+                  "/report?type=comment&target=" +
+                  item.id +
+                  "&slug=" +
+                  encodeURIComponent(slug) +
+                  "&author=" +
+                  item.author_id
+                }
+              >
                 {t("reportComment")}
               </Link>
             )}

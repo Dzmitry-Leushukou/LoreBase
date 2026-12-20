@@ -3,6 +3,15 @@
 
 namespace lore::comments {
 namespace {
+void describe(Json::Value &data, const std::string &translation) {
+    try {
+        auto target = serviceGet("article-service", "/internal/translations/" + translation);
+        data["node_slug"] = target["slug"];
+        data["language"] = target["language"];
+    } catch (const ApiError &) {
+    }
+}
+
 void validText(const std::string &text) {
     ensure(
         !text.empty() && text.size() <= 20000 && text.find_first_not_of(" \r\n\t") != std::string::npos, 400,
@@ -149,7 +158,7 @@ Json::Value Store::edit(const Identity &actor, const std::string &id, const std:
     transact(db_, [&](const Transaction &tx) {
         auto rows = tx->execSqlSync(
             R"sql(
-                SELECT author_id
+                SELECT author_id, translation_id
                 FROM comments
                 WHERE id=$1::uuid
                     AND deleted_at IS NULL
@@ -162,6 +171,7 @@ Json::Value Store::edit(const Identity &actor, const std::string &id, const std:
         tx->execSqlSync("UPDATE comments SET text=$2,edited_at=now() WHERE id=$1::uuid", id, text);
         Json::Value data;
         data["actor_role"] = actor.role;
+        describe(data, rows[0]["translation_id"].as<std::string>());
         events_.enqueue(tx, Event::create("comment.edited", actor.id, id, data));
     });
     return get(id);
@@ -191,6 +201,7 @@ void Store::erase(const Identity &actor, const std::string &id) {
         Json::Value data;
         data["actor_role"] = actor.role;
         data["translation_id"] = rows[0]["translation_id"].as<std::string>();
+        describe(data, data["translation_id"].asString());
         events_.enqueue(tx, Event::create("comment.deleted", actor.id, id, data));
     });
 }

@@ -52,6 +52,19 @@ void Store::emit(
     data["target_id"] = report["target_id"];
     data["status"] = report["status"];
     data["reason"] = report["resolution_reason"];
+    try {
+        bool comment = report["type"] == "comment";
+        auto details = serviceGet(
+            comment ? "comment-service" : "article-service",
+            (comment ? "/internal/comments/" : "/internal/nodes/") + report["target_id"].asString()
+        );
+        const auto &node = comment ? details["article"] : details;
+        if (node.isMember("slug"))
+            data["node_slug"] = node["slug"];
+        if (node.isMember("language"))
+            data["language"] = node["language"];
+    } catch (const ApiError &) {
+    }
     events_.enqueue(
         tx, Event::create(
                 type, actor.id,

@@ -1,5 +1,10 @@
 import { useEffect, useState } from "react";
-import { Link, useParams, useSearchParams } from "react-router-dom";
+import {
+  Link,
+  useLocation,
+  useParams,
+  useSearchParams,
+} from "react-router-dom";
 import {
   ArrowRight,
   ArrowUpRight,
@@ -154,8 +159,10 @@ export function Wiki() {
   const missing =
     article.error instanceof ApiError &&
     article.error.code === "translation_not_available";
-  const [tab, setTab] = useState("read");
-  useEffect(() => setTab("read"), [slug, lang]);
+  const { hash } = useLocation(),
+    opened = hash === "#discussion" ? "discussion" : "read";
+  const [tab, setTab] = useState(opened);
+  useEffect(() => setTab(opened), [slug, lang, opened]);
   if (node.loading) return <Loading />;
   if (node.error)
     return <ErrorMessage error={node.error} retry={node.reload} />;
@@ -190,7 +197,9 @@ export function Wiki() {
           ))}
         </nav>
         <div className="article-heading">
-          <div className="eyebrow">{t("article")}</div>
+          <div className="eyebrow">
+            {t((value.breadcrumbs?.length ?? 0) > 1 ? "article" : "world")}
+          </div>
           <div className="title-row">
             <h1>{article.data?.title || value.title || slug}</h1>
             <div
@@ -281,7 +290,10 @@ export function Wiki() {
         ) : article.data && tab === "read" ? (
           <>
             <div className="article-body">
-              <Markdown text={article.data.markdown} language={lang} />
+              <Markdown
+                text={article.data.markdown.replace(/^\s*#\s[^\n]*\n?/, "")}
+                language={lang}
+              />
             </div>
             {children.loading ? (
               <Loading />
