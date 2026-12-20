@@ -415,10 +415,6 @@ footer span {
   margin-bottom: 20px;
   font-size: 9px;
 }
-.little-star {
-  color: #a9814f;
-  font-size: 17px;
-}
 .hero-copy h1 {
   font-size: 43px;
   max-width: 445px;
@@ -461,13 +457,6 @@ footer span {
   right: 55px;
   top: 58px;
   border-style: dashed;
-}
-.art-star {
-  position: absolute;
-  right: 143px;
-  top: 78px;
-  font-size: 40px;
-  color: #a0ad7a;
 }
 .mountain {
   position: absolute;
@@ -2044,11 +2033,6 @@ td pre {
     height: 110px;
     top: 15px;
     right: 40px;
-  }
-  .art-star {
-    top: 20px;
-    right: 80px;
-    font-size: 25px;
   }
   .mountain.front {
     width: 190px;

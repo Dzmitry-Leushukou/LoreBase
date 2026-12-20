@@ -41,10 +41,7 @@ export function Home() {
     <>
       <section className="home-hero">
         <div className="hero-copy">
-          <div className="eyebrow">
-            <span className="little-star">✦</span>
-            {t("homeEyebrow")}
-          </div>
+          <div className="eyebrow">{t("homeEyebrow")}</div>
           <h1>{t("homeTitle")}</h1>
           <p>{t("homeDescription")}</p>
           <a className="button primary" href="#worlds">
@@ -59,7 +56,6 @@ export function Home() {
         <div className="atlas-art" aria-hidden="true">
           <div className="orbit one" />
           <div className="orbit two" />
-          <div className="art-star">✦</div>
           <div className="mountain back" />
           <div className="mountain middle" />
           <div className="mountain front" />
