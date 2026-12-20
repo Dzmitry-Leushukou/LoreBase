@@ -20,6 +20,7 @@ import {
   Field,
   Loading,
   PageHeading,
+  NodeName,
   prevent,
   Submit,
   Success,
@@ -781,7 +782,7 @@ function AuditTarget({ item }: { item: Audit }) {
         className="text-link"
         to={"/wiki/" + slug + "/" + (auditText(item, "language") || language)}
       >
-        {title || slug}
+        {title || <NodeName slug={slug} language={language} />}
       </Link>
     );
   const proposal = auditText(item, "proposal_id");

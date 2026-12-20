@@ -630,7 +630,7 @@ export function SearchPage() {
               <ArrowUpRight size={20} />
             </h2>
             <p>
-              {plainExcerpt(item.excerpt)
+              {("… " + plainExcerpt(item.excerpt) + " …")
                 .split(/(«HL».*?«\/HL»)/g)
                 .map((part, index) =>
                   part.startsWith("«HL»") ? (

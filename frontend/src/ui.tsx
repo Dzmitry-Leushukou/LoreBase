@@ -131,6 +131,40 @@ function usePublicUser(id: string) {
   }, [id]);
   return user;
 }
+const nodeTitles = new Map<string, Promise<string | null>>();
+function loadNodeTitle(slug: string, language: string) {
+  const key = slug + "/" + language;
+  let request = nodeTitles.get(key);
+  if (!request) {
+    request = api<Node>("/nodes/" + slug + "?lang=" + language)
+      .then((node) => node.title || null)
+      .catch(() => {
+        nodeTitles.delete(key);
+        return null;
+      });
+    nodeTitles.set(key, request);
+  }
+  return request;
+}
+export function NodeName({
+  slug,
+  language,
+}: {
+  slug: string;
+  language: string;
+}) {
+  const [title, setTitle] = useState<string | null>(null);
+  useEffect(() => {
+    let active = true;
+    void loadNodeTitle(slug, language).then((value) => {
+      if (active) setTitle(value);
+    });
+    return () => {
+      active = false;
+    };
+  }, [slug, language]);
+  return <>{title || slug}</>;
+}
 export function UserName({ id }: { id: string }) {
   const user = usePublicUser(id);
   return <>{user?.login || id.slice(0, 8)}</>;

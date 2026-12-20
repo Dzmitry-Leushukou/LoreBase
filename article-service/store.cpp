@@ -338,8 +338,18 @@ Json::Value Store::search(
                    ts_headline(
                        l.search_config,
                        regexp_replace(
-                           regexp_replace(v.markdown, '!\[[^]]*\]\([^)]*\)', ' ', 'g'),
-                           '\[([^]]*)\]\([^)]*\)',
+                           regexp_replace(
+                               regexp_replace(
+                                   regexp_replace(v.markdown, '^\s*#[^\n]*', ''),
+                                   '!\[[^]]*\]\([^)]*\)',
+                                   ' ',
+                                   'g'
+                               ),
+                               '\[([^]]*)\]\([^)]*\)',
+                               '\1',
+                               'g'
+                           ),
+                           '\[\[(?:[^]|]*\|)?([^]]*)\]\]',
                            '\1',
                            'g'
                        ),
