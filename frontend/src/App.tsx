@@ -235,10 +235,7 @@ export function App() {
           </div>
         </aside>
         <main className="main">
-          <ErrorMessage error={error} />
-          {!!error && (
-            <button onClick={() => setError(null)}>{t("close")}</button>
-          )}
+          <ErrorMessage error={error} close={() => setError(null)} />
           <Routes>
             <Route path="/" element={<Home />} />
             <Route path="/wiki/:slug/:lang?" element={<Wiki />} />

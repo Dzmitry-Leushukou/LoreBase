@@ -10,6 +10,7 @@ import {
   LoaderCircle,
   AlertCircle,
   CheckCircle2,
+  X,
 } from "lucide-react";
 import { api, ApiError } from "./api";
 import { useI18n } from "./i18n";
@@ -264,9 +265,11 @@ export function Loading() {
 export function ErrorMessage({
   error,
   retry,
+  close,
 }: {
   error: unknown;
   retry?: () => void;
+  close?: () => void;
 }) {
   const { t } = useI18n();
   if (!error) return null;
@@ -277,6 +280,15 @@ export function ErrorMessage({
         {t(error instanceof ApiError ? error.code : "unexpectedError")}
       </span>
       {retry && <button onClick={retry}>{t("retry")}</button>}
+      {close && (
+        <button
+          className="notice-close"
+          onClick={close}
+          aria-label={t("close")}
+        >
+          <X size={16} />
+        </button>
+      )}
     </div>
   );
 }

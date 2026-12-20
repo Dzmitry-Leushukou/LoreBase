@@ -770,6 +770,21 @@ footer span {
 .notice button + button {
   margin-left: 0;
 }
+.notice .notice-close {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+.notice .notice-close:hover {
+  background: rgb(0 0 0 / 6%);
+}
 .state,
 .empty {
   padding: 48px 20px;

@@ -135,7 +135,7 @@ export async function api<T = unknown>(
       );
     return value;
   } catch (error) {
-    if (error instanceof ApiError && error.code === "user_banned") {
+    if (error instanceof ApiError && error.code === "user_banned" && session) {
       setSession(null);
       window.dispatchEvent(new CustomEvent("lore.error", { detail: error }));
     }
