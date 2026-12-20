@@ -349,7 +349,11 @@ export function Field({
 }
 export function Badge({ value }: { value: string }) {
   const { t } = useI18n();
-  return <span className={"badge " + value}>{t(value)}</span>;
+  return (
+    <span className={"badge " + value}>
+      {t(value === "move" ? "moveType" : value)}
+    </span>
+  );
 }
 export function DateText({ value }: { value: string }) {
   const { language } = useI18n();

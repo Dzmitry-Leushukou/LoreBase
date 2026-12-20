@@ -297,8 +297,18 @@ export function Editor() {
                     onChange={(e) => setLanguage(e.target.value)}
                     disabled={type === "text_change"}
                   >
-                    <option value="en">{t("en")}</option>
-                    <option value="ru">{t("ru")}</option>
+                    {["en", "ru"].map((code) => (
+                      <option
+                        key={code}
+                        value={code}
+                        disabled={
+                          type === "new_translation" &&
+                          !!node.data?.available_languages?.includes(code)
+                        }
+                      >
+                        {t(code)}
+                      </option>
+                    ))}
                   </select>
                 </Field>
               </div>

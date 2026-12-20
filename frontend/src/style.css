@@ -1643,6 +1643,9 @@ td pre {
   margin: 6px 0;
   font-size: 13px;
 }
+.editor-top .proposal-field {
+  margin: 14px 0 18px;
+}
 .proposal-field > span {
   min-width: 120px;
   color: var(--muted);
