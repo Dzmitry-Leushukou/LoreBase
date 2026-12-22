@@ -4,7 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { I18n } from "./i18n";
 import { Auth } from "./account";
-import { Home, SearchPage } from "./wiki";
+import { History, Home, SearchPage } from "./wiki";
 import { Editor, Moderation } from "./editing";
 import { api, setSession, ApiError, upload } from "./api";
 import { Discussion } from "./discussion";
@@ -201,6 +201,70 @@ describe("critical reader and review flows", () => {
     ).toBeInTheDocument();
     expect(screen.getByText("Observation 5")).toBeInTheDocument();
     expect(screen.getByText("Observation 0")).toBeInTheDocument();
+  });
+  function mountHistory(count: number) {
+    const versions = Array.from({ length: count }, (_, index) => ({
+      id: "version" + index,
+      title: "Geralt",
+      author_id: "other",
+      created_at: "2026-11-23T12:00:00Z",
+    }));
+    request.mockImplementation(async (path) => {
+      if (path.endsWith("/history"))
+        return { items: versions, next_cursor: null } as never;
+      if (path.startsWith("/diff")) return { lines: [], diff: [] } as never;
+      return { id: "other", login: "other" } as never;
+    });
+    mount(<History />);
+  }
+  it("compares the only two versions without asking to pick them", async () => {
+    mountHistory(2);
+    await waitFor(() =>
+      expect(request).toHaveBeenCalledWith("/diff?from=version1&to=version0"),
+    );
+    expect(screen.queryByRole("radio")).toBeNull();
+  });
+  it("shows no comparison for a single version", async () => {
+    mountHistory(1);
+    await screen.findByRole("heading", { name: "Geralt" });
+    expect(screen.queryByRole("radio")).toBeNull();
+    expect(screen.queryByText("Older version")).toBeNull();
+  });
+  it("never compares a version with itself", async () => {
+    mountHistory(3);
+    const radio = async (side: string, index: number) =>
+      (await screen.findAllByRole("radio", { name: new RegExp("^" + side) }))[
+        index
+      ];
+    await userEvent.click(await radio("Later", 1));
+    expect(await radio("Earlier", 2)).toBeChecked();
+    await waitFor(() =>
+      expect(request).toHaveBeenLastCalledWith(
+        "/diff?from=version2&to=version1",
+      ),
+    );
+    await userEvent.click(await radio("Earlier", 1));
+    expect(await radio("Later", 0)).toBeChecked();
+    await waitFor(() =>
+      expect(request).toHaveBeenLastCalledWith(
+        "/diff?from=version1&to=version0",
+      ),
+    );
+  });
+  it("switches versions while the previous comparison is still loading", async () => {
+    mountHistory(3);
+    const respond = request.getMockImplementation()!;
+    request.mockImplementation((path, ...rest) =>
+      path === "/diff?from=version1&to=version0"
+        ? new Promise<never>(() => {})
+        : respond(path, ...rest),
+    );
+    const radios = await screen.findAllByRole("radio", { name: /^Earlier/ });
+    await userEvent.click(radios[2]);
+    await waitFor(() =>
+      expect(request).toHaveBeenCalledWith("/diff?from=version2&to=version0"),
+    );
+    expect(await screen.findByText("No text changes.")).toBeInTheDocument();
   });
   it("uploads a background without changing text and retries the same proposal and image", async () => {
     vi.spyOn(URL, "createObjectURL").mockReturnValue("blob:preview");

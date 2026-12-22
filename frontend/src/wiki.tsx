@@ -321,8 +321,7 @@ export function History() {
   const [items, setItems] = useState<Version[]>([]),
     [cursor, setCursor] = useState<string | null>(null),
     [from, setFrom] = useState(""),
-    [to, setTo] = useState(""),
-    [diff, setDiff] = useState<Diff | null>(null);
+    [to, setTo] = useState("");
   const action = useAction();
   useEffect(() => {
     setItems([]);
@@ -337,18 +336,20 @@ export function History() {
     });
   }, [slug, lang]);
   const order = (id: string) => items.findIndex((item) => item.id === id),
-    older = order(from) >= order(to) ? from : to,
-    newer = older === from ? to : from,
-    olderVersion = items.find((item) => item.id === older),
-    newerVersion = items.find((item) => item.id === newer);
-  const compare = useAction();
-  useEffect(() => {
-    setDiff(null);
-    if (!older || !newer || older === newer) return;
-    void compare.run(async () => {
-      setDiff(await api<Diff>("/diff?from=" + older + "&to=" + newer));
-    });
-  }, [older, newer]);
+    olderVersion = items.find((item) => item.id === from),
+    newerVersion = items.find((item) => item.id === to);
+  function pickOlder(index: number) {
+    setFrom(items[index].id);
+    if (order(to) >= index) setTo(items[index - 1].id);
+  }
+  function pickNewer(index: number) {
+    setTo(items[index].id);
+    if (order(from) <= index) setFrom(items[index + 1].id);
+  }
+  const compare = useData<Diff>(
+    from && to ? "/diff?from=" + from + "&to=" + to : null,
+    { live: false },
+  );
   return (
     <>
       <PageHeading title="history" />
@@ -359,7 +360,7 @@ export function History() {
       {action.busy && <Loading />}
       <div className="panel">
         <div className="history-list">
-          {items.map((version) => (
+          {items.map((version, index) => (
             <div className="history-item" key={version.id}>
               <div className="version-dot" />
               <div>
@@ -369,25 +370,27 @@ export function History() {
                   {t("author")} <UserName id={version.author_id} />
                 </Link>
               </div>
-              {items.length > 1 && (
+              {items.length > 2 && (
                 <div className="version-picks">
-                  <label>
+                  <label className={index === 0 ? "unavailable" : ""}>
                     <input
                       type="radio"
                       name="from"
                       aria-label={t("older") + " " + version.id.slice(0, 8)}
                       checked={from === version.id}
-                      onChange={() => setFrom(version.id)}
+                      onChange={() => pickOlder(index)}
                     />
                     {t("older")}
                   </label>
-                  <label>
+                  <label
+                    className={index === items.length - 1 ? "unavailable" : ""}
+                  >
                     <input
                       type="radio"
                       name="to"
                       aria-label={t("newer") + " " + version.id.slice(0, 8)}
                       checked={to === version.id}
-                      onChange={() => setTo(version.id)}
+                      onChange={() => pickNewer(index)}
                     />
                     {t("newer")}
                   </label>
@@ -436,14 +439,12 @@ export function History() {
               ) : null,
             )}
           </div>
-          {older === newer ? (
-            <p className="muted">{t("sameVersion")}</p>
-          ) : compare.busy && !diff ? (
+          {compare.loading ? (
             <Loading />
           ) : (
             <>
               <ErrorMessage error={compare.error} />
-              {diff && <DiffView value={diff} />}
+              {compare.data && <DiffView value={compare.data} />}
             </>
           )}
         </div>

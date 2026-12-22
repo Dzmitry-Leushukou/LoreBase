@@ -293,7 +293,6 @@
   "showUnchanged": "Show unchanged lines ({count})",
   "hideUnchanged": "Hide unchanged lines",
   "versionPick": "Compare from",
-  "sameVersion": "Pick two different versions.",
   "audit_reason": "Note",
   "audit_status": "Outcome",
   "audit_role": "Role",

@@ -870,6 +870,9 @@ pre {
   display: flex;
   align-items: center;
 }
+.version-picks .unavailable {
+  visibility: hidden;
+}
 .back-link {
   display: inline-block;
   font-size: 12px;

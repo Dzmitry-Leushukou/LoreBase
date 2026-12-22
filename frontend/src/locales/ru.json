@@ -293,7 +293,6 @@
   "showUnchanged": "Показать неизменённые строки ({count})",
   "hideUnchanged": "Скрыть неизменённые строки",
   "versionPick": "Сравнить с",
-  "sameVersion": "Выберите две разные версии.",
   "audit_reason": "Пояснение",
   "audit_status": "Итог",
   "audit_role": "Роль",
