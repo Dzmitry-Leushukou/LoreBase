@@ -236,6 +236,8 @@
   "event_report_node_deletion_accepted": "Запрос удаления принят",
   "event_node_deletion_rejected": "Удаление отклонено",
   "node_not_found": "Страница не найдена.",
+  "endpoint_not_found": "Страница не найдена. Проверьте адрес.",
+  "unsupported_language": "Этот язык не поддерживается.",
   "proposal_not_found": "Правка не найдена.",
   "pending_proposal_limit": "Одновременно можно отправить до пяти правок.",
   "daily_proposal_limit": "Вы достигли дневного ограничения правок.",

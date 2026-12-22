@@ -358,68 +358,70 @@ export function History() {
       </Link>
       <ErrorMessage error={action.error} />
       {action.busy && <Loading />}
-      <div className="panel">
-        <div className="history-list">
-          {items.map((version, index) => (
-            <div className="history-item" key={version.id}>
-              <div className="version-dot" />
-              <div>
-                <h3>{version.title}</h3>
-                <DateText value={version.created_at} />
-                <Link to={"/profile/" + version.author_id}>
-                  {t("author")} <UserName id={version.author_id} />
-                </Link>
-              </div>
-              {items.length > 2 && (
-                <div className="version-picks">
-                  <label className={index === 0 ? "unavailable" : ""}>
-                    <input
-                      type="radio"
-                      name="from"
-                      aria-label={t("older") + " " + version.id.slice(0, 8)}
-                      checked={from === version.id}
-                      onChange={() => pickOlder(index)}
-                    />
-                    {t("older")}
-                  </label>
-                  <label
-                    className={index === items.length - 1 ? "unavailable" : ""}
-                  >
-                    <input
-                      type="radio"
-                      name="to"
-                      aria-label={t("newer") + " " + version.id.slice(0, 8)}
-                      checked={to === version.id}
-                      onChange={() => pickNewer(index)}
-                    />
-                    {t("newer")}
-                  </label>
+      {items.length > 0 && (
+        <div className="panel">
+          <div className="history-list">
+            {items.map((version, index) => (
+              <div className="history-item" key={version.id}>
+                <div className="version-dot" />
+                <div>
+                  <h3>{version.title}</h3>
+                  <DateText value={version.created_at} />
+                  <Link to={"/profile/" + version.author_id}>
+                    {t("author")} <UserName id={version.author_id} />
+                  </Link>
                 </div>
-              )}
-            </div>
-          ))}
+                {items.length > 2 && (
+                  <div className="version-picks">
+                    <label className={index === 0 ? "unavailable" : ""}>
+                      <input
+                        type="radio"
+                        name="from"
+                        aria-label={t("older") + " " + version.id.slice(0, 8)}
+                        checked={from === version.id}
+                        onChange={() => pickOlder(index)}
+                      />
+                      {t("older")}
+                    </label>
+                    <label
+                      className={index === items.length - 1 ? "unavailable" : ""}
+                    >
+                      <input
+                        type="radio"
+                        name="to"
+                        aria-label={t("newer") + " " + version.id.slice(0, 8)}
+                        checked={to === version.id}
+                        onChange={() => pickNewer(index)}
+                      />
+                      {t("newer")}
+                    </label>
+                  </div>
+                )}
+              </div>
+            ))}
+          </div>
+          {cursor && (
+            <LoadMore
+              busy={action.busy}
+              count={items.length}
+              onMore={() =>
+                action.run(async () => {
+                  const result = await api<Batch<Version>>(
+                    "/nodes/" +
+                      slug +
+                      "/translations/" +
+                      lang +
+                      "/history?before=" +
+                      cursor,
+                  );
+                  setItems((current) => [...current, ...result.items]);
+                  setCursor(result.next_cursor);
+                })
+              }
+            />
+          )}
         </div>
-        {cursor && (
-          <LoadMore
-            busy={action.busy}
-            count={items.length}
-            onMore={() =>
-              action.run(async () => {
-                const result = await api<Batch<Version>>(
-                  "/nodes/" +
-                    slug +
-                    "/translations/" +
-                    lang +
-                    "/history?before=" +
-                    cursor,
-                );
-                setItems((current) => [...current, ...result.items]);
-                setCursor(result.next_cursor);
-              })
-            }
-          />
-        )}
-      </div>
+      )}
       {items.length > 1 && (
         <div className="panel compare-panel">
           <div className="compare-head">

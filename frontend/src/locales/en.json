@@ -236,6 +236,8 @@
   "event_report_node_deletion_accepted": "Deletion request accepted",
   "event_node_deletion_rejected": "Deletion rejected",
   "node_not_found": "Page not found.",
+  "endpoint_not_found": "Page not found. Check the address.",
+  "unsupported_language": "This language is not supported.",
   "proposal_not_found": "This contribution could not be found.",
   "pending_proposal_limit": "You can have at most five pending contributions.",
   "daily_proposal_limit": "You have reached today’s contribution limit.",

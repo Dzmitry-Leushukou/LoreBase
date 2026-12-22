@@ -230,6 +230,16 @@ describe("critical reader and review flows", () => {
     expect(screen.queryByRole("radio")).toBeNull();
     expect(screen.queryByText("Older version")).toBeNull();
   });
+  it.each([
+    ["endpoint_not_found", "Страница не найдена. Проверьте адрес."],
+    ["unknown_code", "Что-то пошло не так. Попробуйте снова."],
+  ])("explains %s in the interface language", async (code, message) => {
+    localStorage.setItem("lore.language", "ru");
+    request.mockRejectedValue(new ApiError(404, code));
+    const { container } = mount(<History />);
+    expect(await screen.findByRole("alert")).toHaveTextContent(message);
+    expect(container.querySelector(".panel")).toBeNull();
+  });
   it("never compares a version with itself", async () => {
     mountHistory(3);
     const radio = async (side: string, index: number) =>

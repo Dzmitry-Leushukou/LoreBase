@@ -22,11 +22,8 @@ export function I18n({ children }: { children: ReactNode }) {
     document.documentElement.lang = value;
   }
   function t(key: string) {
-    return (
-      dictionaries[language as "en" | "ru"][key as Key] ||
-      en[key as Key] ||
-      en.unexpectedError
-    );
+    const dictionary = dictionaries[language as "en" | "ru"];
+    return dictionary[key as Key] || dictionary.unexpectedError;
   }
   return (
     <Context.Provider value={{ language, setLanguage, t }}>
