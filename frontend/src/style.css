@@ -836,6 +836,12 @@ pre {
   border-bottom: 1px solid var(--border);
   padding: 22px 0;
 }
+.history-list:last-child {
+  margin-bottom: 0;
+}
+.history-item:last-child {
+  border-bottom: 0;
+}
 .history-item h3 {
   font-size: 17px;
   margin-bottom: 8px;

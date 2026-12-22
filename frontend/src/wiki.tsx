@@ -369,28 +369,30 @@ export function History() {
                   {t("author")} <UserName id={version.author_id} />
                 </Link>
               </div>
-              <div className="version-picks">
-                <label>
-                  <input
-                    type="radio"
-                    name="from"
-                    aria-label={t("older") + " " + version.id.slice(0, 8)}
-                    checked={from === version.id}
-                    onChange={() => setFrom(version.id)}
-                  />
-                  {t("older")}
-                </label>
-                <label>
-                  <input
-                    type="radio"
-                    name="to"
-                    aria-label={t("newer") + " " + version.id.slice(0, 8)}
-                    checked={to === version.id}
-                    onChange={() => setTo(version.id)}
-                  />
-                  {t("newer")}
-                </label>
-              </div>
+              {items.length > 1 && (
+                <div className="version-picks">
+                  <label>
+                    <input
+                      type="radio"
+                      name="from"
+                      aria-label={t("older") + " " + version.id.slice(0, 8)}
+                      checked={from === version.id}
+                      onChange={() => setFrom(version.id)}
+                    />
+                    {t("older")}
+                  </label>
+                  <label>
+                    <input
+                      type="radio"
+                      name="to"
+                      aria-label={t("newer") + " " + version.id.slice(0, 8)}
+                      checked={to === version.id}
+                      onChange={() => setTo(version.id)}
+                    />
+                    {t("newer")}
+                  </label>
+                </div>
+              )}
             </div>
           ))}
         </div>
