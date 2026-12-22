@@ -1006,6 +1006,27 @@ pre {
 .profile-identity h2 {
   font-size: 25px;
 }
+.profile-panel.public {
+  display: block;
+}
+.profile-panel.public .profile-identity {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 10px 26px;
+  padding-top: 0;
+}
+.profile-panel.public .avatar {
+  grid-row: 1 / 3;
+}
+.profile-panel.public h2 {
+  align-self: end;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.profile-panel.public .row {
+  align-self: start;
+  justify-content: flex-start;
+}
 .profile-identity > button {
   font-size: 11px;
 }

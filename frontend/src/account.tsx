@@ -151,7 +151,7 @@ export function Profile() {
   return (
     <>
       <PageHeading title="profile" />
-      <div className="profile-panel panel">
+      <div className={"profile-panel panel" + (own ? "" : " public")}>
         <div className="profile-identity">
           {user.avatar_url || user.avatar ? (
             <img
